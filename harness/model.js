@@ -3,6 +3,19 @@ const rules = {
   routes: [{name:'Archivo', distance:6, bonus:1}, {name:'Cantera', distance:8, bonus:5}],
   warning: 24, storm: 36, shield: 12, legs: [1,1,1.3,1.6,1,1.4,1.8,1.2,1.5,1.7], strideMs: 2600
 }
+// El saldo y los costes se mantienen en bytes enteros.
+const byteUnits = ['B','KB','MB','GB','TB','PB','EB']
+function formatBytes(amount) {
+  if(amount<1000) return amount+' B'
+  let unit=1, divisor=1000
+  while(unit<byteUnits.length-1 && amount>=divisor*1000) {
+    divisor*=1000
+    unit++
+  }
+  const hundredths=Math.floor(amount/(divisor/100))
+  const fraction=String(hundredths%100).padStart(2,'0').replace(/0+$/,'')
+  return Math.floor(hundredths/100)+(fraction?','+fraction:'')+' '+byteUnits[unit]
+}
 function scenario(mode) {
   const s = {world:0, cycle:0, data:0, units:[4,0,0,0,0,0,0,0,0], pulse:true, cover:0, radius:3, route:null,
     tech:null, fragment:false, archive:false, trip:null, shield:false, leg:0,
@@ -83,7 +96,7 @@ function ride(s,random=Math.random) {
 function actions(s) {
   const list = []
   function add(label,ok,run,cost=0) {
-    list.push({label:label+(cost?' · '+cost+' D':''), enabled:Boolean(ok && s.data>=cost),
+    list.push({label:label+(cost?' · '+formatBytes(cost):''), enabled:Boolean(ok && s.data>=cost),
       run:()=>{s.data-=cost;run()}})
   }
   if(s.world===0) {
@@ -100,7 +113,7 @@ function actions(s) {
     add('Subir al laboratorio ↑',true,()=>s.world=1)
     add('Crear G0',true,()=>s.units[0]++,rules.birth)
     add('Radio +1',s.radius<8,()=>s.radius++,rules.radius)
-    if(s.route===null) rules.routes.forEach((r,i)=>add(r.name+' · '+r.distance+' pasos · +'+r.bonus+' D/c',true,()=>s.route=i,rules.wire))
+    if(s.route===null) rules.routes.forEach((r,i)=>add(r.name+' · '+r.distance+' pasos · +'+formatBytes(r.bonus)+'/c',true,()=>s.route=i,rules.wire))
     else if(!s.fragment && !s.trip) add('Enviar G0',s.units[0]>0,()=>{
       s.units[0]--;s.trip={pos:0,step:1,exposed:0}
     })

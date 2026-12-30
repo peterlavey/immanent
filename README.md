@@ -10,13 +10,29 @@ Importa [project.godot](project.godot) en Godot 4 y pulsa F5. El prólogo humano
 
 En depuración, F1, F2 y F3 muestran respectivamente Genezi, Godhead y humanos sin escribir en la partida. Para ver el plano del botón, pulsa F3, Enter y Esc. Pulsa Enter otra vez para completar el gesto. En Mac puede hacer falta Fn. Las previsualizaciones terminan en una señal y permiten volver a la portada.
 
+## Unidades de datos
+
+Godot y el laboratorio calculan saldos, ingresos y costes en bytes enteros (B). Cada unidad de la escala decimal equivale a 1.000 de la anterior (B, KB, MB, GB, TB, PB, EB). La interfaz muestra hasta dos decimales sin redondear hacia arriba. Por ejemplo, 999.999 B se ven como 999,99 KB y el siguiente byte completa 1 MB. El saldo conserva todos los bytes al gastar o cambiar de unidad.
+
 ## Primer enlace en Godot
 
-Pulsa Enter en la portada. La primera vez verás la introducción Genezi. Enter avanza y Esc la salta. Pulsa Enter en Despertar para abrir la colonia. Completar o saltar el relato lo marca como visto en `user://descubrimientos.cfg`. Las próximas veces entrarás directamente desde la portada, incluso tras cerrar y abrir el juego. La colonia avanza sola a un ciclo por segundo. **M** alterna la música. Esc vuelve a la portada y conserva la colonia en memoria hasta cerrar el juego.
+Pulsa Enter en la portada. La primera vez verás la introducción Genezi. Enter avanza y Esc la salta. Pulsa Enter en Despertar para abrir la colonia. Completar o saltar el relato lo marca como visto en `user://descubrimientos.cfg`. Las próximas veces entrarás directamente desde la portada, incluso tras cerrar y abrir el juego. La colonia avanza sola a un ciclo por segundo. Esc, Start o el icono de pausa abren el [menú de pausa](docs/crt-pausa.png). Desde allí puedes continuar, cambiar la música, desactivar o reactivar el efecto CRT y volver a la portada. La pantalla curva está activa por defecto y recuerda tu elección hasta que cierres el juego. La colonia se conserva en memoria hasta cerrar el juego.
 
-![Reparación de la cantera](docs/colonia.png)
+Cada día Genezi es una iteración del procesador llamada **Hertz**. Lee [el objetivo](docs/dia.png) y pulsa Enter, A o el botón en pantalla para empezar. Tienes **2 minutos de juego por día**. Al [completar el objetivo](docs/objetivo.png) recibes 10 B una sola vez ese día. Puedes gastarlos en un G0 o reservarlos para construir. Arriba a la derecha se ve cuánto queda. La [bitácora de Bito](docs/bitacora.png) detiene el reloj al cierre. Pulsa **Continuar** para ver el próximo objetivo. Para consultar los informes de la sesión, abre **Pausa → [Registro de días](docs/registro.png)**. Usa la rueda, arriba y abajo o los botones de desplazamiento. Las obras continúan al día siguiente.
 
-La señal se repite cada diez segundos. Sigue la acción destacada en cobre. Cuando se corte la cantera, envía un G1 a repararla. Puedes esperar a que vuelva o formar otro con dos G0. Fusiona cuatro G1 para crear un G2. Con ambas ramas activas, leerá la siguiente señal y entrará la batería. Pulsa los botones o usa **1** para crear un G0, **2** para fusionar dos G0, **3** para fusionar cuatro G1 y **4** para reparar. **5** alterna entre control manual y reparación automática con un mínimo de 0 a 4 G1 libres. El número de G1 de arriba cuenta solo los disponibles.
+![Dos G0 salen en busca de orbes](docs/crt.png)
+
+[Ver el inicio en movimiento](docs/genezi-g0.gif). Los orbes llegan desde las placas exteriores. Al cruzar la cúpula de soporte, cada orbe atrae al G0 libre más cercano. El orbe ámbar que lleva cada uno aporta 4 B al descargarlo en su puerto. El saldo se expresa en bytes (B) y cambia de unidad cada 1.000, de KB a MB, GB y unidades mayores. Arriba se ve el ingreso continuo por segundo y, al lado, cada entrega. Sigue con el puntero a uno de ellos hacia el borde circular iluminado para ver hasta dónde llega el soporte vital. Un clic junto a él lo hace saltar. La barra inferior mantiene los tres botones de Genezi en posiciones fijas. Los atenuados muestran qué recursos necesitas. Al formar el primer G1 puedes abrir el [menú de construcción](docs/construccion.png).
+
+**1** crea un G0, **2** fusiona dos G0 y **3** fusiona cuatro G1 libres. Puedes seguir usando los tres botones o sus teclas mientras eliges un nodo.
+
+**4** abre y cierra el plano en el lateral izquierdo. Elige un módulo y pulsa uno de los diez nodos. Revisa su efecto y confirma con Instalar. Con teclado o cruceta cambia de módulo con arriba y abajo y de nodo con izquierda y derecha. Enter o A confirma. Esc o clic derecho vuelve. La colonia sigue funcionando mientras eliges.
+
+El primer objetivo es **recuperar e interpretar el fragmento violeta**. Instala el [compilador](docs/obra.png) para abrir dos ramas. Puedes empezar por el archivo para reunir muestras mientras levantas la baliza o ampliar primero la cúpula. Cada orbe que entrega un G0 acelera la obra más antigua. Los nodos vecinos al compilador ahorran seis ciclos.
+
+La [baliza](docs/baliza.png) mantiene a un G1 ocupado mientras amplía la zona habitable. Deja que un G0 traiga el fragmento. La baliza funciona automáticamente mientras esté instalada. Forma otro G1 para construir el archivo si aún te falta. Cuando el archivo haya recibido tres orbes y tengas el fragmento y un G2, la siguiente señal revelará el recuerdo. La señal llega cada diez ciclos.
+
+Para cancelar una obra o desmontar un módulo, selecciona su nodo y confirma en dos pasos. Retira primero las ramas que dependan del compilador.
 
 La campaña continúa pendiente tras este primer recuerdo. Cuando ocurra cada encuentro, llamar a `Discoveries.discover(Discoveries.World.GODHEAD)` o `Discoveries.discover(Discoveries.World.HUMAN)`. El mayor descubrimiento se guarda en `user://descubrimientos.cfg`. El laboratorio web tiene su propio estado.
 

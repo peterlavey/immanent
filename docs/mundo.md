@@ -8,6 +8,10 @@ Descubrir quién los creó desata una guerra. Un bando defiende el derecho a viv
 
 La placa madre ha acumulado dunas de polvo. Los Genezi cabalgan sobre robots y mueren lejos del entorno que los sostiene. Unos pocos alcanzan el radio de captura. La bomba implosiona y encierra los datos de los últimos humanos en una simulación donde vivirán eones. Ningún Genezi sobrevive. Cuando la humanidad vuelve a desarrollar suficiente tecnología, recibe a los Godhead. La visita de los grises insinúa que vivimos en ese mundo y que el nombre del proyecto perdura en el Génesis.
 
+En el mundo virtual Genezi, cada día equivale a una iteración del procesador. Los Genezi llaman Hertz a esa unidad. La jornada empieza con un objetivo y termina con una bitácora.
+
+Cuando los Godhead mejoran el software de la simulación, los Genezi procesan más rápido y perciben que el tiempo exterior transcurre más despacio. Para ellos, cada Hertz dura más.
+
 ## Una melodía en tres mundos
 
 El mundo Genezi se representa en pixel art de 32 bits con estética de Super Nintendo. Durante la exploración, la misma canción atraviesa las tres escalas. El cambio de mundo transforma los instrumentos sin interrumpir la frase musical.
@@ -37,6 +41,10 @@ Reservar el doble latido para hitos narrativos. En Godot suena al presentar el l
 | Nis, Godhead de la oposición | Mantiene el ojo posterior fijo en la incubadora durante los debates. | Protege a las colonias que perderían energía. Ofrece refrigeración si se conserva una reserva civil. |
 | Eco, primer explorador Genezi | Repite dos pulsos al regresar. La pauta persiste en cada fusión. | Descubre que los datos de dos organismos caben en un cuerpo. Extrapola esa experiencia al rescate de una especie. |
 
+**Bito, cronista Genezi.** Se esfuerza por hacer bien su trabajo y se dirige a su creador con respeto, de usted. Informa de lo que ha comprobado. Cuando las cifras bastan, deja que hablen por sí solas. Su inocencia se asoma de vez en cuando, como al responder en voz baja a la primera llamada por si alguien aún escucha.
+
+**Diseño propuesto.** El nombre viene de B1T-0. Bito pronuncia el cero como una o. Lleva un cuaderno y un lápiz casi tan grande como él.
+
 ## Puesta en escena propuesta sobre las referencias del autor
 
 **Apertura.** El prólogo humano precede al logo y se puede saltar. La historia del núcleo se reserva para el primer inicio de la partida Genezi.
@@ -49,7 +57,7 @@ Reservar el doble latido para hitos narrativos. En Godot suena al presentar el l
 
 **Godhead.** Geometría y texturas de baja resolución inspiradas en PS1 y Nintendo 64. Cabeza de gris orientada de lado, un ojo negro anterior y otro posterior, tentáculos de pulpo. Mostrar a Oru atendiendo dos mesas opuestas sin girarse. Reservar el perfil que permite ver ambos ojos para la visita final. Los tentáculos operan el traje humanoide desde dentro.
 
-**Genezi.** Pixel art inspirado en Super Nintendo con la riqueza de color de la referencia de 32 bits. El G0 camina sobre las fibras de un bacteriófago. El G1 tiene dos lóbulos que se alternan al refinar. El G2 es una colonia en espiral y el G3 extiende filamentos como una antena. Silueta y cadencia permiten leer la clase sin depender del color.
+**Genezi.** Pixel art inspirado en Super Nintendo con la riqueza de color de la referencia de 32 bits. La colonia se ve a través de una pantalla CRT convexa con píxeles visibles y líneas de barrido. El G0 camina sobre las fibras de un bacteriófago. El G1 tiene dos lóbulos que se alternan al refinar. El G2 es una colonia en espiral y el G3 extiende filamentos como una antena. Silueta y cadencia permiten leer la clase sin depender del color.
 
 **Zoom.** Congelar a Eco entre sus dos pulsos. Los píxeles se convierten en la trama del monitor de Oru. Al alejarse otra vez, ese laboratorio cabe en el cristal de la nave. Al volver, el segundo pulso termina exactamente donde se interrumpió.
 

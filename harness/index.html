@@ -30,7 +30,7 @@ body.ride{max-width:none;padding:0;background:#050810}
 </style>
 <header><b>INMANENT</b><nav><button id="sound" aria-pressed="false" title="Sonido (M)">Activar sonido</button><select id="mode" aria-label="Escenario"><option value="start">Origen</option><option value="edge">Frontera</option><option value="end">Convergencia</option></select><button id="reset">Reiniciar</button><button id="pause">Pausar</button><button id="step">+1 ciclo</button></nav></header>
 <main><section><div id="art"></div><article><small id="layer"></small><h1 id="title"></h1><p id="story"></p><div id="stats"></div><div id="warning" role="status"></div><div id="choices" class="row"></div></article></section>
-<aside><small>OBJETIVO ACTUAL</small><h2 id="goal"></h2><p id="hint"></p><hr><small>CONDICIONES DE SALIDA</small><div id="goals"></div><hr><small>BITÁCORA</small><div id="log"></div><details><summary>Reglas del laboratorio</summary><p>El núcleo aporta 1 dato (D) por ciclo. La fusión en lote usa las clases disponibles y compra los G0 que faltan. El G8 lleva una corona. La cabalgata avanza sola. Un día dura 24 ciclos. El explorador avanza un paso por ciclo y regresa por la misma ruta. Un solo circuito cabe en esta versión. Puedes cambiar de mejora al subir. La pausa manual permite actuar y avanzar de a un ciclo.</p></details></aside></main>
+<aside><small>OBJETIVO ACTUAL</small><h2 id="goal"></h2><p id="hint"></p><hr><small>CONDICIONES DE SALIDA</small><div id="goals"></div><hr><small>BITÁCORA</small><div id="log"></div><details><summary>Reglas del laboratorio</summary><p>El núcleo aporta 1 byte (B) por ciclo. Cada 1.000 B equivalen a 1 KB y cada 1.000 KB a 1 MB. La fusión en lote usa las clases disponibles y compra los G0 que faltan. El G8 lleva una corona. La cabalgata avanza sola. Un día dura 24 ciclos. El explorador avanza un paso por ciclo y regresa por la misma ruta. Un solo circuito cabe en esta versión. Puedes cambiar de mejora al subir. La pausa manual permite actuar y avanzar de a un ciclo.</p></details></aside></main>
 <audio id="heart" preload="auto" src="audio/latido.wav"></audio>
 <script src="pulsos.js"></script><script src="model.js"></script><script src="desert.js"></script>
 <script>
@@ -68,7 +68,7 @@ function render(){
  const d=descriptions[w]
  ;['title','story','goal','hint'].forEach((id,i)=>el(id).textContent=d[i])
  el('layer').textContent=['00 / NAVE','01 / GODHEAD','02 / GENEZI','03 / PLACA MADRE','04 / TIERRA','03 / PLACA MADRE'][w]
- el('stats').innerHTML=(w===2?[s.data+' D','+'+income(s)+' D/c','Radio '+s.radius,...s.units.map((n,i)=>'G'+i+' ×'+n)]:w===3?[]:[s.tech==='life'?'Soporte vital':s.tech?'Reloj rápido':'Genezis']).map(x=>'<span>'+x+'</span>').join('')
+ el('stats').innerHTML=(w===2?[formatBytes(s.data),'+'+formatBytes(income(s))+'/c','Radio '+s.radius,...s.units.map((n,i)=>'G'+i+' ×'+n)]:w===3?[]:[s.tech==='life'?'Soporte vital':s.tech?'Reloj rápido':'Genezis']).map(x=>'<span>'+x+'</span>').join('')
  el('warning').textContent=w===2&&s.cycle>=rules.warning&&s.cycle<rules.storm?(s.shield?'Escudo activo':'⚠ Descarga en '+(rules.storm-s.cycle)+' ciclos. Perderás la mitad de los datos.'):''
  el('goals').innerHTML=g.map((v,i)=>(v?'✓ ':'○ ')+['Memorias reconstruidas','Fragmento y hardware','Un G8 y cuatro G7'][i]).join('<br>')
  el('log').innerHTML='Colonia · '+(w===2&&!paused?frequency(s)+' Hz':'suspendida')+' · C'+s.cycle+' · Día '+(1+Math.floor(s.cycle/rules.day))+'<br>'+s.log.join('<br>')

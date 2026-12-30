@@ -12,34 +12,74 @@ Las portadas comparten la marca de cobre. El [prólogo humano](Inmanent.mp4) tie
 
 Pendiente de producción. Preparar una frase de ocho compases en los tres estilos. Salir de Genezi durante una nota larga, invertir el zoom a mitad de camino y después llegar a la nave cruzando el final del bucle. La frase debe continuar sin reinicios, golpes duplicados ni cortes. Al volver, el contador de la colonia debe seguir donde estaba.
 
+## Pausa y red Genezi
+
+La [colonia](crt.png) usa una pantalla CRT con trama de píxeles. La curvatura quedó en un tercio de la original en ambos ejes sin cambiar las líneas de barrido. En Godot 4.7.2, ejecutar game/colony/test.tscn con ventana y `-- --crt` reproduce las capturas a 1280 × 720. En C13 se desactivó el CRT desde la pausa, se reanudó y se volvió a pausar. El filtro siguió desactivado al volver de portada. Al reactivarlo, la colonia seguía en pausa en C13 con 12 pasos de obra pendientes. Queda valorar la legibilidad de la trama en ventanas pequeñas.
+
+[Inicio con Bito](dia.png), [red de módulos](construccion.png) y [pausa](crt-pausa.png). Probado en Godot 4.7.2. Abrir y cerrar la pausa en el objetivo conservó la mañana. En C13 se pausó la instalación del compilador, se intentó crear un G0 y se simularon 30 segundos. El contador quedó en C13 y faltaban los mismos 12 pasos. Volver a portada y entrar conservó la instalación. M no cambió la música durante el juego. Elegir Silenciar música en pausa y continuar mantuvo el silencio. La señal llegó en C480.
+
+Próxima prueba con jugadores. Observar si la nota de Bito y el botón resaltado bastan para descubrir la fusión y activar el compilador sin instrucciones de teclado.
+
+## Días y bitácora en Godot
+
+Bito se presenta una vez y trata de usted a su creador. Verificado en Godot 4.7.2 con test.tscn. Tras activar el compilador se mostró el informe técnico. La segunda mañana no hubo saludo. En la prueba con dos orbes sin novedades no se añadió comentario. El saludo en voz baja quedó reservado para la primera llamada. Próxima revisión narrativa pendiente al escribir el encuentro con los Godhead.
+
+Implementados el [objetivo de apertura](dia.png), el reloj y la [bitácora de Bito](bitacora.png) con un único botón para continuar. El [registro de días](registro.png) se consulta desde la pausa. Cada Hertz dura dos minutos. El reloj muestra minutos y segundos. Para obtener las capturas, ejecutar test.tscn con ventana y `-- --days`.
+
+Verificado en Godot 4.7.2 con test.tscn. En el recorrido desde el inicio de la tabla inferior se confirmó cada mañana y cada cierre. A los 119,75 segundos simulados aún no había informes. En C120 el primer día terminó con dos orbes, una fusión, compilador y +435 B. En C25 apareció el [aviso de objetivo completado](objetivo.png) y se abonaron 10 B. El cierre conservó el premio sin duplicarlo. En otra prueba, entregar tres orbes durante dos jornadas consecutivas otorgó 10 B en cada una, incluso al comprobar el objetivo varias veces. Se probaron esperas de 50 segundos simulados en ambas pantallas sin avance. El recuerdo entró en la cuarta bitácora en C480. Izquierda y derecha mantuvieron el cierre. Al abrir el registro en pausa se vieron los días 4, 3 y 2. Bajar dos veces detuvo el desplazamiento en el día 1 y subir devolvió el registro al inicio. Tras simular 50 segundos, volver a pausa y cerrar el menú, la bitácora seguía en C480. También se probó el registro vacío antes del primer día. En una prueba aparte, encargar el compilador en C119 dejó once ciclos pendientes al cierre y la obra terminó al día siguiente. La primera entrada conservó el resultado pendiente.
+
+Próxima prueba de interfaz. Observar si se encuentra el registro desde la pausa y si tres informes visibles bastan para comparar jornadas.
+
+Siguiente decisión de ritmo. Valorar si los 10 B provisionales animan a crear un G0 o a ahorrar para la siguiente rama. Comprobar si conviene ofrecer otro objetivo cuando el compilador se activa con más de un minuto de jornada por delante.
+
+## Pendiente para la etapa Godhead
+
+Al implementar las mejoras de software, ampliar el tiempo jugable por Hertz según la [regla de progresión](sistemas.md#mejoras-de-software-godhead--pendiente). El día inicial dura dos minutos. Elegir el primer gran hito que exija la ampliación y comparar la misma colonia antes y después de mejorar el software. Comprobar que el tiempo adicional permite hacer más tareas cotidianas y que el hito resulta imposible con días cortos, incluso acumulando recursos entre jornadas.
+
 ## Primer enlace jugable en Godot
 
-[La cantera en reparación](colonia.png) muestra el primer corte. La composición usa la regla 60/30/10 como guía visual. Predomina el carbón, el acero frío dibuja la red y el cobre destaca la interrupción y la acción. La rotura de las pistas y el texto repiten la alerta. Las siluetas representan hasta ocho individuos por clase. Los contadores muestran todos los disponibles.
+[Fusiones de G1 y G2](fusion.gif). Al pulsar 2 o 3 los Genezi abren los ojos, intentan huir dos veces y estallan al chocar. El nuevo organismo sale del destello. La animación dura 1,8 segundos. La orden se aplica al instante y se puede encadenar con otra. Si el nuevo organismo se usa antes de terminar, se retira su animación.
 
-Resultados observados en Godot 4.7.2 al ejecutar [test.tscn](../game/colony/test.tscn) en depuración. Añadir `-- --capture` con ventana para regenerar la captura.
+Verificado en Godot 4.7.2. En la captura se ven dos G0 en la primera fusión y cuatro G1 en la segunda, preparada con cuatro libres. En test.tscn, al encadenar tres fusiones de G1 y confirmar G2 queda una sola animación con cuatro participantes. Desaparece al terminar y el recuerdo llega en el ciclo 120. Queda valorar si el susto se distingue igual de bien con varias fusiones simultáneas.
+
+[Apertura de la colonia](colonia.png) y [vuelo, recogida y descarga de orbes](genezi-g0.gif). Los orbes llegan desde fuera de la cúpula. Las sombras, la estela y una ondulación al cruzar el límite muestran su altura y dirección. El G0 libre más cercano sale a buscarlos. Se mantienen los saltos, las colisiones y el regreso al borde. Los G0 solo se conectan durante la descarga.
+
+[Árbol del compilador y elección de nodo](construccion.png), [obra](obra.png) y [baliza activa](baliza.png). El lateral izquierdo solo permite abrir la red. Los botones conservan los atajos del 1 al 4 sin mostrar sus números. La baliza funciona mientras esté instalada y carece de interruptor. La barra de Genezi mantiene sus tres posiciones y se puede usar con el plano abierto. Los nodos vacíos y las pistas se dibujan en el suelo. El núcleo, los edificios, las obras, las vistas previas y los Genezi comparten un orden de profundidad según la posición de su base en pantalla. Saltar no cambia ese orden. El primer objetivo es recuperar el fragmento violeta y leerlo. El compilador abre la rama territorial y la de lectura. Las entregas ayudan a construir y calibrar. La baliza mantiene ocupado a un G1. La guía propone la siguiente acción y evita recomendar el sacrificio del portador. Esta prueba sustituye la cantera y el relé de producción.
+
+El terreno isométrico muestra placas a varias alturas, pistas, una cavidad con un anillo roto y un puente hacia el exterior. Son propuestas visuales para el futuro mapa. Todavía no hay desplazamiento de cámara ni expediciones jugables en Godot.
+
+Resultados observados en Godot 4.7.2 al ejecutar [test.tscn](../game/colony/test.tscn) en depuración. Con ventana, usar `-- --capture` para regenerar el plano, la obra y la baliza o `-- --capture-start` para la apertura.
 
 | Escenario | Acciones | Resultado observado |
 | --- | --- | --- |
-| Manual | Avanzar a C4, reparar, intentar fusionar y volver a fusionar al terminar en C10 | 76 D al corte. Quedan tres G1 libres y la fusión se bloquea. 142 D en C10. Primera lectura en C20 con 362 D |
-| Automático | Fijar reserva 0 antes del corte y repetir sin ordenar la reparación | Mismos saldos y lectura que en manual |
-| Fusión temprana | Fusionar en C0. En C4 fijar reserva 1, crear dos G0 y fusionarlos. Ordenar reparación manual | La reserva impide la asignación automática. La orden manual permite llegar a C10 con 170 D, un G1, un G2 y el recuerdo |
-| Suspensión | Entrar en la colonia desde la portada. Perder el foco en C3,5 durante cinco segundos simulados y salir a portada en C5 | Se conserva el medio ciclo. Al volver siguen pendientes seis ciclos de reparación iniciada en C5. Las previsualizaciones quedan fuera de la partida |
-| Guía y música | En C5 pulsar 4, volver desde portada, pulsar 1, 1, 2 y 3. Esperar hasta C20 y pulsar M | Las sugerencias coinciden con los botones. La reparación termina en C11 y el recuerdo activa el cambio de arreglo en C20. La colonia continúa hasta C21 con la música silenciada |
+| Menús independientes | Con el plano abierto en el nodo 1 tras desmontar la baliza, pulsar 1, 1, 2 y cerrar con 4 | Se creó un G1 sin perder el tipo de obra ni el nodo. Crear G0 conservó su posición. Se revisaron las capturas del plano abierto y cerrado |
+| Cambio de unidad | Con 999.999 B, entregar un orbe y crear un G0 | El saldo pasó de 999,99 KB a 1 MB. Tras gastar 10 B quedaron exactamente 999.993 B |
+| Espera | Simular veinte ciclos con dos G0 y semilla 42 | 7 entregas más 20 B del núcleo dieron 48 B |
+| Alcance | Con semilla 81 dejar un G0 ocho segundos sin baliza, ampliar, retirar al portador y crear otro | El primero solo superó el antiguo límite tras ampliar. El sustituto recuperó el fragmento |
+| Ramas | Con 4 G1 y 200 B, terminar el compilador en 1, iniciar baliza en 10 y archivo en 4 y entregar cuatro orbes | La baliza pasó de 14 a 10 ciclos y el archivo mantuvo 24. Quedaron tres G1 libres al terminar. Se crearon dos G0 y se fusionaron para completar los cuatro G1 libres sin retirar al operario. Sin fragmento no hubo lectura aunque el archivo tuviera tres muestras |
+| Recorrido desde el inicio | Fusionar en C5, encargar compilador en C13, salir y volver, construir baliza en C123 y crear dos G0. Tras recuperar el fragmento, pulsar 5, formar otro G1, crear dos G0, construir archivo, reunir muestras y formar G2 | La tecla 5 no tuvo efecto y la cúpula siguió ampliada hasta el recuerdo. Sin inyectar recursos, la señal activó el recuerdo y la música en C480. Es el tiempo de la secuencia de prueba con esperas programadas. Se conservaron la obra y el salto durante las suspensiones. Pasaron el silencio y la confirmación de desmontaje |
+| [Profundidad](profundidad.png) | Ejecutar con ventana y `-- --depth`. Situar al G0 primero en Y 196 y después en Y 233 junto al compilador del nodo 7, con base en Y 224 | El compilador oculta parte de las patas en la primera toma. En la segunda el G0 tapa la fachada. La etiqueta de soporte se aparta de los nodos inferiores |
+| Capas | Capturar el plano con el G1 en el nodo superior izquierdo y después la baliza activa | Se ven el G1 sobre el nodo y el operario junto a la baliza. La cúpula incluye el fragmento al ampliarse |
+| Asignación | Colocar al G0 derecho junto al orbe izquierdo, dejar entrar ambos orbes y retirar al primer recolector | El G0 derecho reservó el izquierdo. El otro reservó el segundo orbe. Al volver a estar libre pudo reservar el orbe sin dueño |
+| Soporte vital | Atraer a cada G0 hacia su extremo desde cerca del borde y comprobar a los 0,5 s y 2 s | En ambos lados se activó el retorno y después terminó el aviso |
+| Contacto | Enfrentar dos G0, simular un toque y simular 30 G0 en ocho grupos durante 3600 fotogramas a 60 Hz | Choque, salto y rebote correctos. Las ocho figuras se mantuvieron en la plataforma y completaron entregas. El abono coincidió con los tamaños de los grupos |
 
 Se grabó una prueba de nueve segundos en Godot desde el segundo 36 del tema. Al activar la batería antes del final del bucle se oyó el cambio sin corte perceptible. La próxima escucha debe valorar la fatiga tras varias repeticiones.
 
 ## Escenarios reproducibles del laboratorio web
+
+En el modelo web se verificaron los cambios de unidad hasta PB, el saldo de 60 B tras la descarga de Frontera y la producción inicial de 418,75 GB por ciclo en Convergencia.
 
 Estos son resultados esperados para revisión manual. Reiniciar restaura el escenario seleccionado.
 
 | Escenario | Acciones | Resultado esperado |
 | --- | --- | --- |
 | Origen | Activar sonido, entrar en la colonia, crear G0 y fusionar | El ritmo del logo vuelve al nacer y dos voces se sincronizan al fusionar |
-| Origen | Ejecutar, elegir reloj, entrar y pausar. Avanzar 2 ciclos y fusionar 2 G0 | 10 D, 2 G0, 1 G1 y 6 D por ciclo contando el núcleo |
+| Origen | Ejecutar, elegir reloj, entrar y pausar. Avanzar 2 ciclos y fusionar 2 G0 | 10 B, 2 G0, 1 G1 y 6 B por ciclo contando el núcleo |
 | Frontera | Enviar G0 con radio 3 y avanzar 8 ciclos | En C30 muere en el regreso. Quedan 3 G0 y el fragmento sigue fuera |
 | Frontera | Ampliar radio una vez, enviar G0 y avanzar 12 ciclos | En C34 regresa con el fragmento y vuelven a estar disponibles 4 G0 |
 | Frontera | Sin enviar, avanzar 2 ciclos, subir al laboratorio y volver | El aviso sigue en C24 con 12 ciclos de margen. La pausa manual continúa |
-| Frontera | Avanzar 14 ciclos sin gastar | 36 D iniciales más 84 D de producción dejan 60 D tras la descarga |
+| Frontera | Avanzar 14 ciclos sin gastar | 36 B iniciales más 84 B de producción dejan 60 B tras la descarga |
 | Convergencia | Fusionar 256 G7 y cruzar | Parten cuatro G7 y un G8 coronado. Se ocultan los paneles y la marcha avanza sola |
 | Convergencia | Observar las caídas durante varias partidas | Cada caída va precedida por el deterioro visible del jinete. El orden y la cantidad pueden variar |
 | Convergencia | Liberar el pulso de reserva al ver un jinete inclinado | Un halo cubre a los vivos y el botón desaparece. La protección dura hasta dos tramos |
@@ -47,6 +87,10 @@ Estos son resultados esperados para revisión manual. Reiniciar restaura el esce
 
 ## Siguiente decisión
 
-La fusión temprana sigue siendo ventajosa. Los 20 D para reponer un G1 se consiguen antes del corte. La comparación anterior prueba la automatización, sin demostrar que esperar a C10 sea la mejor estrategia manual. Próxima prueba propuesta por diseño, comparar una interrupción con menos aviso y una incubación que ocupe varios ciclos. Medir cuándo compensa conservar un G1 sin imponer la decisión.
+Queda por decidir qué motivo se dibujará de memoria en el epílogo. El guion todavía alude a la espiral que se ha retirado de la cubierta. Se conserva la silueta del G2.
+
+Próxima prueba de interfaz. Comprobar si se entiende antes de instalar la baliza que su G1 permanecerá ocupado.
+
+Siguiente decisión jugable. Comparar archivo primero y baliza primero. Valorar cuándo conviene formar un segundo G1 para el archivo. Propuesta pendiente de validar con el autor. Dar acceso a nuevos nodos exteriores mientras se sostenga la baliza y decidir qué pasa con las obras al desmontar la baliza. Probar si la altura y la ondulación permiten anticipar cuándo saldrá un G0. Con semilla 42 el nuevo recorrido produjo 48 B en veinte ciclos frente a los 72 de la prueba anterior. Queda valorar el ritmo con más partidas antes de ajustar la recompensa.
 
 La reserva automática ya funciona en la colonia. Queda vincularla a Oru cuando ocurra el encuentro. Después, dar a cada rama una consecuencia visible en la nave para que Ivo identifique a una persona y preparar el cambio de escala continuo con la colonia suspendida en el monitor.

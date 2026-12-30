@@ -1,20 +1,58 @@
 # Diseño de la progresión
 
+## Unidades de datos
+
+Godot y el laboratorio calculan saldos, ingresos y costes en bytes enteros (B). Cada unidad de la escala decimal equivale a 1.000 de la anterior (B, KB, MB, GB, TB, PB, EB). La interfaz muestra hasta dos decimales sin redondear hacia arriba. Por ejemplo, 999.999 B se ven como 999,99 KB y el siguiente byte completa 1 MB. El saldo conserva todos los bytes al gastar o cambiar de unidad.
+
 ## Primer enlace en Godot
 
-Escenario de prueba con valores provisionales. El núcleo empieza en marcha con 0 D, cuatro G1 y las dos ramas ya conectadas. Usa los costes y rendimientos de la tabla hasta G2. El archivo suma 1 D y la cantera 5 D por ciclo. El escenario dura lo que dure la sesión. No incluye la descarga de Oru ni expediciones.
+### Días Genezi
 
-Cada segundo activo produce un ciclo. Primero se cobra la producción. Al terminar C4 se corta la cantera. La reparación ocupa un G1 durante los seis ciclos siguientes a su asignación. Mientras tanto se dejan de ingresar 5 D de la rama y 3 D del trabajador por ciclo. El G1 vuelve al inventario al terminar la obra. En automático se asigna en cuanto sea posible dejar libre el mínimo elegido. Una orden manual puede gastar esa reserva.
+Un día equivale a un Hertz, una iteración del procesador virtual. En Godot, por decisión del autor, cada Hertz dura dos minutos de juego activo y contiene 120 pasos internos de producción de un segundo. Las reglas que hablan de ciclos en esta sección cuentan esos pasos. El laboratorio web conserva su escala experimental independiente.
 
-Cada diez ciclos, después de resolver la reparación, un G2 puede leer la señal si ambas ramas funcionan. La primera lectura deja un recuerdo en pantalla. La colonia avanza sin pausa manual. Al perder el foco o salir a portada se conserva la fracción de ciclo pendiente. Al volver se reanuda sola. La sugerencia en cobre se recalcula según los G1 libres, la avería y el G2. Se puede elegir cualquier acción habilitada.
+El objetivo de la mañana se fija según el estado de la colonia. Tras el compilador se puede instalar la baliza o el archivo. Después se busca el fragmento, se calibra el archivo y se lee el recuerdo, omitiendo lo ya resuelto. Tras la lectura se propone entregar tres orbes por jornada hasta que continúe la campaña.
+
+El objetivo diario anuncia su recompensa por la mañana. La primera vez que se cumple, el juego muestra un aviso y abona el premio inmediatamente. El logro se conserva aunque se desmonte el módulo. Propuesta de equilibrio para Godot en esta versión del juego. Son 10 B por jornada lograda, el coste de crear un G0.
+
+Al terminar el último paso, incluida su señal, la bitácora muestra el resultado y el premio obtenido. Si se cumple justo al cierre, el aviso aparece directamente en la bitácora. Se anota el balance neto con el premio incluido, las entregas de orbes, las fusiones y las obras terminadas. El cronista no consume población. No hay penalización por dejar algo pendiente. La colonia conserva obras, cargas y posiciones. El objetivo y la bitácora esperan confirmación sin acumular tiempo. La música sigue. Al cierre solo se muestra la jornada recién terminada. Continuar abre el próximo objetivo. El menú de pausa conserva los informes en Registro de días, del más reciente al más antiguo, mientras la colonia siga en memoria. Consultar el registro y volver a pausa mantiene el reloj detenido y la pantalla de origen intacta.
+
+### Mejoras de software Godhead · pendiente
+
+Regla fijada por el autor para la etapa Godhead. Cada mejora temporal del software alarga el día jugable de los Genezi. El día sigue siendo un Hertz y caben más acciones y pasos de producción antes del cierre. La ampliación debe ser útil desde que se obtiene e imprescindible para alcanzar los grandes hitos. Acumular días cortos no debe bastar para sustituirla. Quedan por definir las duraciones y los hitos concretos.
+
+### Pausa y red
+
+Esc, Start o el icono de pausa suspenden la colonia sin perder la fracción de ciclo, la pantalla del día ni la selección de red. Dentro de la red, Esc retrocede primero. La pausa permite cambiar la música, alternar la pantalla CRT y volver a portada. El CRT empieza activo en cada sesión. Cambiarlo tiene efecto inmediato y mantiene la pausa. Las notas de Bito explican los motivos de cada objetivo sin mencionar controles. Cada nodo es un punto de conexión donde el G1 instala un módulo. El compilador permite crear la baliza y el archivo.
+
+### Producción y construcción
+
+La colonia de Godot empieza con 0 B y dos G0. El núcleo genera 1 B por ciclo. En esta versión los G0 aportan datos por entrega. La tasa fija de la tabla inferior para G0 se conserva en el laboratorio web.
+
+Propuesta implementada. Los orbes flotan desde el exterior y tienen trayectorias propias. Al entrar en la esfera se asignan al G0 libre más cercano. La entrada tiene en cuenta la altura del orbe. La distancia para elegir al recolector se mide sobre el suelo, compensando la perspectiva isométrica. Los orbes se examinan en orden de aparición. Cada G0 reserva un solo orbe y mantiene la reserva durante el viaje. Si no hay un G0 libre, el orbe espera. Si se fusiona el recolector antes de recogerlo, el orbe vuelve a estar disponible. El G0 recoge la carga cuando desciende a su alcance y vuelve con ella visible. Solo se conecta durante los 0,55 segundos de descarga. Al terminar se abonan 4 B. El rendimiento depende de la duración de los viajes. Jugar con un G0 puede retrasar la entrega y fusionarlo antes de descargar consume al organismo con su carga. La tasa del encabezado cuenta el ingreso continuo. Un incremento aparte muestra cada descarga.
+
+Se dibujan hasta ocho G0. A partir del noveno, los G0 adicionales se reparten por turnos entre las ocho figuras. Cada entrega abona un orbe por miembro del grupo en el momento de la descarga.
+
+El autor ha pedido construcción por nodos, ramificación de mejoras, ampliación del soporte y cooperación entre clases. El siguiente árbol, sus cifras y el objetivo del fragmento son una propuesta jugable de Godot. Ningún edificio genera datos por sí mismo.
+
+| Obra | Coste (B) | Ciclos base | Función |
+| --- | --- | --- | --- |
+| Compilador | 12 | 12 | Abre la baliza y el archivo. Cada orbe entregado descuenta un ciclo a la obra más antigua, hasta dejar un ciclo pendiente |
+| Baliza | 24 | 20 | Amplía el soporte automáticamente. El G1 constructor permanece asignado hasta el desmontaje |
+| Archivo | 30 | 24 | Cuenta tres orbes entregados tras su construcción para calibrar la lectura del G2 |
+
+Se puede construir una unidad de cada tipo en cualquiera de los diez nodos. Los dos contiguos al compilador en el anillo reducen seis ciclos el tiempo de obra. El 10 y el 1 son vecinos. Las ramas pueden levantarse en cualquier orden o en paralelo. Cada obra ocupa un G1 y cobra su coste al confirmar. Cada G1 ocupado deja de producir 3 B por ciclo y queda fuera de las fusiones. Cancelar devuelve el coste completo y libera al constructor. Desmontar devuelve la mitad. Desmontar el archivo borra sus muestras. El compilador debe mantenerse mientras haya ramas construidas o en obra.
+
+La cúpula parte de un radio de 178. Con la baliza instalada el semieje horizontal pasa a 258. La representación del suelo, la entrada de orbes y el límite del movimiento usan la misma elipse con margen para las patas. Al desmontarla, los G0 fuera del nuevo límite vuelven al borde y retroceden hacia su puerto. No hay muertes por exposición. Un fragmento violeta espera a 222 unidades al este. Con soporte activo un G0 libre lo recoge y lo descarga en su puerto. Si se pierde el portador antes de la descarga, el fragmento vuelve a su origen. Una vez recuperado se conserva aunque se desmonte la baliza. No cuenta como orbe ni como muestra.
+
+Cada ciclo se cobra el ingreso continuo, se resuelven las obras y se comprueba la señal. Cada diez ciclos, un G2 puede interpretar el fragmento recuperado con el archivo calibrado. La primera lectura activa el recuerdo. Salir a portada o perder el foco conserva la fracción de ciclo y las obras. El plano no pausa la colonia.
 
 ## Reglas del laboratorio
 
-La colonia refina datos automáticamente. El jugador decide cuándo convertir producción en población, alcance o protección. El núcleo genera 1 D por ciclo aunque muera el último trabajador. Siempre se puede reconstruir la población.
+La colonia refina datos automáticamente. El jugador decide cuándo convertir producción en población, alcance o protección. El núcleo genera 1 B por ciclo aunque muera el último trabajador. Siempre se puede reconstruir la población.
 
-| Clase | Fusión | G0 equivalentes | Datos por ciclo | Función propuesta para el juego |
+| Clase | Fusión | G0 equivalentes | Bytes por ciclo | Función propuesta para el juego |
 | --- | --- | --- | --- | --- |
-| G0 | 10 D por nacimiento | 1 | 1 | Explorar y transportar |
+| G0 | 10 B por nacimiento | 1 | 1 | Explorar y transportar |
 | G1 | 2 G0 | 2 | 3 | Reparar una pista cortada |
 | G2 | 4 G1 | 8 | 15 | Interpretar recuerdos |
 | G3 | 8 G2 | 64 | 150 | Mantener un segundo núcleo |
@@ -26,13 +64,13 @@ La colonia refina datos automáticamente. El jugador decide cuándo convertir pr
 
 La regla del autor requiere 2^n unidades de la clase anterior para obtener Gn. El coste acumulado es 2^(n(n+1)/2) G0. Desde G2 se habilitan lotes para la siguiente clase. Se consumen primero las unidades disponibles, de mayor a menor clase, y se compran los G0 que faltan. Al alcanzar G8 se pueden completar los cuatro escoltas G7 por la misma vía.
 
-Cada circuito cuesta 15 D y cada punto de radio cuesta 18 D. El archivo queda a 6 pasos y añade 1 D por ciclo. La cantera queda a 8 y añade 5. Elegir un circuito ocupa la única conexión disponible en el laboratorio. Ambos contienen el fragmento. El archivo permite salir antes y la cantera facilita la acumulación posterior.
+Cada circuito cuesta 15 B y cada punto de radio cuesta 18 B. El archivo queda a 6 pasos y añade 1 B por ciclo. La cantera queda a 8 y añade 5 B por ciclo. Elegir un circuito ocupa la única conexión disponible en el laboratorio. Ambos contienen el fragmento. El archivo permite salir antes y la cantera facilita la acumulación posterior.
 
 El radio inicial es 3. El G0 viaja un paso por ciclo. Solo se cuenta el extremo de la ruta una vez. Para distancia d y radio r la exposición prevista es max(0, 2 × (d − r) − 1). El explorador muere al superar el límite. El radio se puede ampliar mientras viaja. La exposición ya sufrida se conserva. El primer viaje al archivo exige 5 ciclos fuera. Un punto adicional de radio reduce ese coste a 3.
 
 El tiempo narrativo y el de control se distinguen. Un segundo humano equivale a un año Godhead. La tasa de la segunda simulación sigue abierta. En el laboratorio, Hz mide ciclos por segundo de pantalla y 24 ciclos forman un día Genezi. Solo avanza la colonia visible y activa. Subir, pausar u ocultar la pestaña suspende el avance. Volver no concede ciclos atrasados. El progreso con la aplicación cerrada queda pendiente.
 
-Oru avisa en el ciclo 24. En el 36, tras producir, se pierde la mitad del saldo, redondeando el saldo restante hacia abajo, salvo que se hayan invertido 12 D en protección. Se puede gastar el saldo antes de la descarga y aceptar la pérdida residual.
+Oru avisa en el ciclo 24. En el 36, tras producir, se pierde la mitad del saldo, redondeando el saldo restante hacia abajo, salvo que se hayan invertido 12 B en protección. Se puede gastar el saldo antes de la descarga y aceptar la pérdida residual.
 
 ## Música durante el zoom
 
