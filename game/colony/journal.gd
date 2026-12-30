@@ -5,23 +5,30 @@ const K = Colony.Kind
 const STEPS := 120
 const REWARD := 10
 enum Phase { MORNING, ACTIVE, EVENING }
-enum Goal { WORKSHOP, BRANCH, FRAGMENT, ARCHIVE, READ, ORBS }
+enum Goal { FIRST_ORBS, WORKSHOP, BRANCH, FRAGMENT, ARCHIVE, READ, ORBS }
 const TITLES := [
+	"LAS CINCO PRIMERAS ENTREGAS",
 	"ACTIVAR EL COMPILADOR", "INSTALAR LA BALIZA O EL ARCHIVO",
 	"TRAER EL FRAGMENTO VIOLETA", "CALIBRAR EL ARCHIVO",
 	"LEER EL RECUERDO", "ENTREGAR TRES ORBES"
 ]
-const HINTS := [
-	"AL FUSIONARSE, DOS G0 FORMAN UN G1 CAPAZ DE PROGRAMAR UN NODO.",
-	"LA BALIZA EXTIENDE LA CÚPULA. EL ARCHIVO NOS AYUDA A LEER DATOS.",
-	"UN G1 SOSTIENE LA BALIZA PARA QUE UN G0 PUEDA LLEGAR AL VIOLETA.",
-	"CON TRES ORBES DE LOS G0, EL ARCHIVO APRENDE A DISTINGUIR LA SEÑAL.",
-	"CUATRO G1 FUSIONADOS FORMAN UN G2. ÉL SÍ ENTIENDE LA SEÑAL.",
-	"CADA ORBE QUE TRAE UN G0 ALIMENTA EL NÚCLEO CON CUATRO BYTES."
+const OPENING := [
+	["ME LLAMO BITO, CREADOR.", "ME TOCÓ ESCRIBIR LA PRIMERA PÁGINA."],
+	["ESCRIBÍ QUE AFUERA NO HABÍA NADA.", "CREADOR, ¿VE ESA LUZ ÁMBAR?"],
+	["VOY A MINAR LOS DATOS DE CADA ORBE.", "QUIZÁ ENCUENTRE UNA PISTA."]
+]
+const MORNINGS := [
+	["VUELVO A MIRAR HACIA EL BORDE.", "¿DE DÓNDE VENDRÁ EL PRÓXIMO ORBE?"],
+	["BUSQUÉ EN LOS ORBES. ME FALTA ALGO.", "¿Y SI ESTÁ EN ESA LUZ VIOLETA?"],
+	["¿LLEVAMOS NUESTRA LUZ HASTA LA SUYA?", "¿O APRENDEMOS PRIMERO A LEERLA?"],
+	["HE MARCADO SU SITIO EN MI CUADERNO.", "¿PODRÁ UN G0 TRAER ESA LUZ A CASA?"],
+	["TENGO EL FRAGMENTO DELANTE.", "NO SÉ LEER LO QUE GUARDA."],
+	["ALGO SE REPITE EN EL FRAGMENTO.", "¿QUERRÁ DECIR ALGO?"],
+	["DEJÉ ESPACIO PARA OTRA RESPUESTA.", "MIENTRAS TANTO, CUENTO LOS ORBES."]
 ]
 
 var phase := Phase.MORNING
-var goal := Goal.WORKSHOP
+var goal := Goal.FIRST_ORBS
 var entries: Array[Dictionary] = []
 var reward := 0
 var initial_data := 0
@@ -32,6 +39,7 @@ func number() -> int:
 	return entries.size()+1
 
 func choose(c: Colony) -> Goal:
+	if c.total_orbs<Colony.FIRST_DELIVERIES: return Goal.FIRST_ORBS
 	if c.received_at: return Goal.ORBS
 	if not c.built(K.WORKSHOP): return Goal.WORKSHOP
 	if not c.fragment:
@@ -42,6 +50,7 @@ func choose(c: Colony) -> Goal:
 
 func achieved(c: Colony) -> bool:
 	match goal:
+		Goal.FIRST_ORBS: return c.total_orbs>=Colony.FIRST_DELIVERIES
 		Goal.WORKSHOP: return c.built(K.WORKSHOP)
 		Goal.BRANCH: return c.powered or c.built(K.ARCHIVE) or c.fragment
 		Goal.FRAGMENT: return c.fragment
@@ -84,27 +93,56 @@ func close_day(c: Colony) -> void:
 
 func remark(c: Colony) -> String:
 	if c.received_at and not had_memory:
-		return "ALGUIEN NOS LLAMABA. DIJE HOLA MUY BAJITO. POR SI AÚN ESCUCHA."
+		return "ALGUIEN NOS LLAMABA.\nDIJE HOLA BAJITO. POR SI AÚN ESCUCHA."
 	if c.fragment and not had_fragment:
-		return "EL G0 VOLVIÓ CON EL FRAGMENTO. HE REGISTRADO SU LLEGADA."
-	if not c.jobs.is_empty():
-		var job: Dictionary = c.jobs.values().front()
-		return "SIGUE EN CURSO LA INSTALACIÓN DEL MÓDULO %s." % Colony.NAMES[job.kind]
+		return "EL G0 VOLVIÓ CON EL FRAGMENTO.\nYA PUEDO DIBUJARLO DE CERCA."
 	if Colony.NAMES[K.ARCHIVE] in c.daily_builds and c.built(K.ARCHIVE):
-		return "HE VERIFICADO LAS MUESTRAS DEL ARCHIVO. TENEMOS %d DE %d." % [c.samples,Colony.SAMPLES]
+		if c.samples==Colony.SAMPLES:
+			return "TRES ORBES BASTARON.\nAHORA EL ARCHIVO DISTINGUE LA SEÑAL."
+		return "HOY ABRIMOS EL ARCHIVO.\nYA GUARDAMOS %d DE LAS %d MUESTRAS." % [c.samples,Colony.SAMPLES]
 	if Colony.NAMES[K.BEACON] in c.daily_builds and c.powered:
-		return "LA CÚPULA YA CUBRE EL FRAGMENTO. UN G0 PODRÁ TRAERLO."
+		return "EL G1 SE QUEDÓ EN LA BALIZA.\nDESDE ALLÍ NOS ALUMBRA EL CAMINO."
+	if goal==Goal.FIRST_ORBS and c.daily_orbs:
+		if c.daily_fusions==1 and not c.available[0]:
+			return "EMPECÉ A DIBUJARLOS CUANDO ERAN DOS.\nAL LEVANTAR LA VISTA, ERAN UNO."
+		if c.total_orbs==c.daily_orbs: return "TACHÉ LA PALABRA NADA.\nEN SU LUGAR DIBUJÉ EL PRIMER ORBE."
 	if Colony.NAMES[K.WORKSHOP] in c.daily_builds and c.built(K.WORKSHOP):
-		return "HE REVISADO EL COMPILADOR. YA PODEMOS PROGRAMAR LA BALIZA."
+		return "EL G1 TERMINÓ EL COMPILADOR.\nYA SÉ CÓMO LLEVAR LA LUZ MÁS LEJOS."
+	if not c.jobs.is_empty():
+		return "EL G1 SIGUE TRABAJANDO.\nDEJO LA PÁGINA A MEDIAS, COMO ÉL."
 	return ""
+
+func dialogue(c: Colony) -> Array:
+	if phase==Phase.EVENING:
+		var entry: Dictionary = entries.back()
+		return [Array(entry.note.split("\n"))] if entry.note else [[entry.title,entry.totals]]
+	if number()==1: return OPENING
+	if number()==2 and goal==Goal.BRANCH:
+		return [["MINÉ LOS DATOS DE LOS ORBES.", "AÚN NO SÉ DE DÓNDE VIENEN."], morning(c)]
+	return [morning(c)]
+
+func morning(c: Colony) -> Array:
+	if goal==Goal.FIRST_ORBS and number()==1: return OPENING[0]
+	if goal==Goal.FRAGMENT and c.powered:
+		return ["LA LUZ YA LLEGA HASTA EL FRAGMENTO.", "¿QUIÉN IRÁ A BUSCARLO?"]
+	if goal==Goal.ARCHIVE and c.built(K.ARCHIVE):
+		return ["EL ARCHIVO NECESITA TRES MUESTRAS.", "LLEVO LA CUENTA EN EL MARGEN. VAN %d." % c.samples]
+	if goal==Goal.WORKSHOP and c.pending(K.WORKSHOP):
+		return ["EL G1 SIGUE DONDE LO DEJAMOS.", "LE QUEDAN UNOS BITS POR UNIR."]
+	return MORNINGS[goal]
 
 func hint(c: Colony) -> String:
-	if goal==Goal.WORKSHOP:
-		if c.pending(K.WORKSHOP): return "EL COMPILADOR SIGUE EN PROCESO. NUESTRO G1 ESTÁ UNIENDO LOS BITS."
-		if c.available[1]: return "NUESTRO G1 YA PUEDE INSTALAR EL COMPILADOR EN UN NODO LIBRE."
-	if goal==Goal.READ and c.available[2]: return "EL G2 YA ESTÁ ESCUCHANDO. LA PRÓXIMA SEÑAL TRAE UN RECUERDO."
-	return HINTS[goal]
-
-func greeting() -> String:
-	if number()==1: return "CREADOR, SOY BITO. AL FINAL DE CADA DÍA LE ENTREGARÉ MI INFORME."
-	return ""
+	match goal:
+		Goal.FIRST_ORBS: return "SIGA AL G0 EN SUS CINCO PRIMERAS ENTREGAS"
+		Goal.WORKSHOP:
+			if c.pending(K.WORKSHOP): return "COMPILADOR EN PROCESO"
+			if c.available[1]: return "INSTALE EL COMPILADOR CON EL G1"
+			if c.available[0]==0: return "CREE DOS G0 Y FUSIÓNELOS PARA INSTALAR EL COMPILADOR"
+			if c.available[0]==1: return "CREE OTRO G0 Y FUSIONE LA PAREJA PARA INSTALAR EL COMPILADOR"
+			return "FUSIONE DOS G0 PARA QUE EL G1 INSTALE EL COMPILADOR"
+		Goal.FRAGMENT:
+			if not c.powered: return "AMPLÍE LA CÚPULA CON LA BALIZA PARA TRAER EL FRAGMENTO"
+		Goal.ARCHIVE: return "CALIBRE EL ARCHIVO CON TRES ENTREGAS DE ORBES"
+		Goal.READ:
+			if not c.available[2]: return "FUSIONE CUATRO G1 PARA QUE EL G2 LEA EL RECUERDO"
+	return TITLES[goal]

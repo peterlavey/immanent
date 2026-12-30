@@ -7,7 +7,8 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-¿?!ÁÉÍÓÚÑ"
 const KEYS = [KEY_1, KEY_2, KEY_3, KEY_4]
 const Journal = preload("res://game/colony/journal.gd")
 var journal := Journal.new()
-var paper_time := 0.0
+const Bito = preload("res://game/colony/bito.gd")
+var bito := Bito.new()
 var state := Colony.new()
 var fraction := 0.0
 var focused := true
@@ -32,6 +33,8 @@ var removing := false
 
 func _ready() -> void:
 	add_child(music)
+	add_child(bito)
+	bito.begin(journal.dialogue(state))
 	var filter := ShaderMaterial.new()
 	filter.shader = preload("res://game/colony/crt.gdshader")
 	filter.set_shader_parameter("resolution",SCREEN_SIZE)
@@ -46,6 +49,7 @@ func _ready() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focused = false
+		bito.stop()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focused = true
 
@@ -53,7 +57,7 @@ func _process(delta: float) -> void:
 	if paused or not focused or not is_visible_in_tree():
 		return
 	if journal.phase!=Journal.Phase.ACTIVE:
-		paper_time += delta
+		bito.advance(delta)
 		queue_redraw()
 		return
 	swarm.sync(state.available[0])
@@ -87,6 +91,8 @@ func _process(delta: float) -> void:
 			music.awaken()
 		if state.cycle%Journal.STEPS==0:
 			journal.close_day(state)
+			bito.begin(journal.dialogue(state))
+			if not journal.entries.back().note: bito.confirm()
 			selected = -1
 			removing = false
 			break
@@ -145,6 +151,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			log_input(event,back or start or confirm,click,pointer)
 		elif not paused or start or back:
 			paused = not paused
+			if paused: bito.stop()
 			pause_choice = 0
 		else:
 			pause_input(event,confirm,click,pointer)
@@ -152,8 +159,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		queue_redraw()
 		return
 	if journal.phase!=Journal.Phase.ACTIVE:
-		if confirm or (click and NEXT_DAY.has_point(pointer)):
+		if (click and VOICE.has_point(pointer)) or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V):
+			bito.audible = not bito.audible
+			bito.stop()
+		elif (confirm or (click and NEXT_DAY.has_point(pointer))) and bito.confirm():
 			journal.confirm(state)
+			if journal.phase==Journal.Phase.MORNING: bito.begin(journal.dialogue(state))
 			reward_until = 0.0
 		get_viewport().set_input_as_handled()
 		queue_redraw()
@@ -229,7 +240,11 @@ func caption(s: String, x: int, y: int, tint: Color, size := 1) -> void:
 			draw_texture_rect_region(FONT,Rect2(x,y,6*size,10*size),Rect2(idx*6,0,6,10),tint)
 		x += stride
 
+func growing_colony() -> bool:
+	return state.available[0] in [1,2] and not state.can(A.BUILD) and not state.available[2]
+
 func suggested() -> int:
+	if growing_colony(): return A.BIRTH if state.can(A.BIRTH) else -1
 	if needs_collector(): return A.BIRTH if state.can(A.BIRTH) else -1
 	if state.available[1]:
 		for kind in [Kind.WORKSHOP,Kind.BEACON,Kind.ARCHIVE]:
@@ -244,6 +259,17 @@ func needs_collector() -> bool:
 	return not state.available[0] and (state.powered and not state.fragment or state.built(Kind.ARCHIVE) and state.samples<Colony.SAMPLES)
 
 func guidance() -> String:
+	if state.total_orbs<Colony.FIRST_DELIVERIES:
+		var progress := "ENTREGAS  %d DE %d     " % [state.total_orbs,Colony.FIRST_DELIVERIES]
+		var walker := swarm.bodies[0]
+		if state.total_orbs>0 and time-last_delivery<1.3: return progress+"ANOTÉ 4 B CUANDO EL G0 DESCARGÓ EL ORBE."
+		if walker.task==Walkers.Task.UNLOAD: return progress+"AL DESCARGAR EN SU PUERTO, EL G0 APORTA 4 B."
+		if walker.task==Walkers.Task.CARRY: return progress+"EL G0 VUELVE CON EL ORBE ÁMBAR."
+		if walker.target: return progress+"ES UN ORBE. EL G0 VA A BUSCARLO."
+		return progress+"EL G0 ESPERA A QUE LA LUZ ÁMBAR CRUCE LA CÚPULA."
+	if growing_colony():
+		if state.available[0]==1: return "HASTA AHORA HA IDO SOLO. POR 10 B PUEDE CREAR OTRO G0."
+		return "SI LOS FUSIONA, ¿QUIÉN TRAERÁ LOS ORBES? PUEDE CREAR UN TERCERO."
 	if state.received_at: return "RECUERDO RECUPERADO. ALGUIEN NOS LLAMABA DESDE EL OTRO LADO."
 	if not state.built(Kind.WORKSHOP):
 		if state.pending(Kind.WORKSHOP):
@@ -271,8 +297,8 @@ func _draw() -> void:
 	support()
 	network(state)
 	for w in swarm.bodies: draw_port(w)
-	if planning: draw_lots()
-	else:
+	if planning and journal.phase==Journal.Phase.ACTIVE: draw_lots()
+	elif journal.phase==Journal.Phase.ACTIVE:
 		var label := "SOPORTE AMPLIADO" if state.powered else "LÍMITE DE SOPORTE VITAL"
 		var crowded := state.buildings.has(5) or state.buildings.has(6) or state.jobs.has(5) or state.jobs.has(6)
 		var x := 92 if crowded else 320
@@ -323,7 +349,8 @@ func _draw() -> void:
 	if time<reward_until:
 		bevel(Vector2(320,61),156,18,5,GLOW)
 		bevel(Vector2(320,61),154,16,4,NIGHT)
-		caption("OBJETIVO COMPLETADO",272,56,GLOW)
+		var message: String = ["HA VUELTO CINCO VECES","COMPILADOR ACTIVO","NUEVO MÓDULO","FRAGMENTO A SALVO","ARCHIVO LISTO","OÍMOS UNA VOZ","TRES ENTREGAS"][journal.goal]
+		caption(message,272,56,GLOW)
 		caption("+"+Colony.format_bytes(journal.reward),414,51,IVORY,2)
 	draw_pause()
 
@@ -374,7 +401,8 @@ func draw_pause() -> void:
 	for i in range(labels.size()):
 		page_button(pause_rect(i),labels[i],i==pause_choice)
 
-const NEXT_DAY := Rect2(220,265,200,32)
+const VOICE := Rect2(455,310,134,34)
+const NEXT_DAY := Rect2(220,311,200,32)
 const LOG_ROWS := 3
 const LOG_UP := Rect2(50,294,135,32)
 const LOG_DOWN := Rect2(455,294,135,32)
@@ -417,7 +445,7 @@ func draw_log() -> void:
 		caption(result,531,y+9,tint)
 		log_line(entry.totals,56,y+25,MINT)
 		log_line(entry.works,56,y+39,MINT)
-		if entry.note: log_line("BITO    "+entry.note,56,y+54,IVORY)
+		if entry.note: log_line("BITO    "+entry.note.replace("\n"," "),56,y+54,IVORY)
 	if log_offset>0: page_button(LOG_UP,"SUBIR")
 	if log_offset+LOG_ROWS<count: page_button(LOG_DOWN,"BAJAR")
 	page_button(LOG_BACK,"VOLVER A PAUSA",true)
@@ -433,47 +461,65 @@ func page_button(rect: Rect2, label: String, primary := false) -> void:
 func draw_journal() -> void:
 	var evening := journal.phase==Journal.Phase.EVENING
 	var day := journal.entries.size() if evening else journal.number()
-	var ink := FIRE if evening else GLOW
-	box(0,0,640,360,Color(NIGHT,.78))
-	var center := Vector2(320,180)
-	bevel(center+Vector2(0,5),267,145,13,NIGHT)
-	bevel(center,267,145,13,COPPER if evening else STEEL)
-	bevel(center,265,143,12,NIGHT)
-	bevel(Vector2(320,87),256,43,9,DEEP)
-	caption("BITÁCORA DE BITO" if evening else "OBJETIVO DE HOY",365,63,ink)
-	caption("DÍA %02d" % day,365,88,IVORY,2)
-	draw_set_transform(Vector2(124,94),0,Vector2(2,2))
-	hatchling(paper_time*3,0,0,0,fmod(paper_time,3.2)<.12)
-	# Cuaderno y lápiz del cronista.
-	box(3,3,12,10,COPPER)
-	box(5,3,10,9,IVORY)
-	for y in [5,7,9]: box(7,y,6,1,STEEL)
-	var tip := Vector2(10+roundf(sin(paper_time*5)*3),8)
-	draw_line(tip,tip+Vector2(6,-8),FIRE,2)
+	draw_polygon(PackedVector2Array([Vector2(0,180),Vector2(640,180),Vector2(640,360),Vector2(0,360)]),
+		PackedColorArray([Color(NIGHT,0),Color(NIGHT,0),NIGHT,NIGHT]))
+	box(0,221,640,139,Color(NIGHT,.80))
+	box(0,0,640,45,Color(NIGHT,.78))
+	log_line("BITO    "+("AL CERRAR MI CUADERNO" if evening else "AL DESPERTAR"),36,18,MINT)
+	caption("HERTZ %02d" % day,567,18,FIRE)
+	draw_bito()
+	var remaining := bito.letters
+	for i in bito.lines.size():
+		var line: String = bito.lines[i]
+		var size := 2 if line.length()<=39 else 1
+		var visible_part := line.left(maxi(0,remaining))
+		caption(visible_part,110+floori(visible_part.length()*(6*size+1)*.5),230+i*26,IVORY if i==0 else FIRE,size)
+		remaining -= line.length()+1
+	var button := "MOSTRAR TODO"
+	if bito.complete:
+		button = "SEGUIR"
+		if bito.last:
+			var detail: String
+			if evening:
+				var entry: Dictionary = journal.entries.back()
+				var result := "+"+Colony.format_bytes(entry.reward) if entry.done else "PENDIENTE"
+				detail = (entry.title if entry.note else entry.works)+"     "+result
+			else:
+				detail = journal.hint(state)+"     +"+Colony.format_bytes(Journal.REWARD)
+			caption(detail,360,288,MINT)
+			button = "CONTINUAR" if evening else "OBSERVAR" if day==1 else "COMENZAR"
+	page_button(NEXT_DAY,button,true)
+	caption("V   VOZ ACTIVA" if bito.audible else "V   SIN VOZ",522,322,MINT)
+
+func draw_bito() -> void:
+	var t := bito.elapsed
+	var curious := bito.gesture==Bito.Gesture.WONDER
+	var eager := bito.gesture==Bito.Gesture.EAGER
+	var soft := bito.gesture==Bito.Gesture.SOFT
+	var talking := t-bito.syllable<.085
+	var bounce := roundf(3*absf(sin(t*6))) if eager and not bito.complete else 0.0
+	var tilt := -.13 if curious else .12 if soft else 0.0
+	draw_set_transform(Vector2(57,285-3*bounce),tilt,Vector2(3,3))
+	var phase := t*3
+	hatchling(phase,0,0,0,false)
+	var head := Vector2(1,-5+roundf(sin(phase)))
+	var eye_y := head.y+(-1 if curious else 1 if soft else 0)
+	bevel(head+Vector2(2,0),7,5,3,Color("092238"))
+	for x in [0,6]:
+		var blink := fmod(t,3.2)<.11 or soft
+		var h := 1 if blink else 5 if curious else 3
+		box(head.x+x-1,eye_y-h+1,2,h,IVORY)
+		if eager: box(head.x+x-2,eye_y-4,3,1,FIRE)
+	box(head.x+1,head.y+2,4 if talking else 3,2 if talking else 1,FIRE if talking else GLOW)
+	# Levanta el lápiz al preguntar y vuelve a la página al tomar notas.
+	box(2,4,13,10,COPPER)
+	box(4,4,11,9,IVORY)
+	for y in [6,8,10]: box(6,y,6,1,STEEL)
+	var tip := Vector2(14,5) if curious or eager else Vector2(8+roundf(sin(t*8)*3),9)
+	var end := tip+Vector2(2,-13) if curious or eager else tip+Vector2(7,-8)
+	draw_line(tip,end,FIRE,2)
+	box(end.x-1,end.y-1,2,2,COPPER)
 	draw_set_transform(Vector2.ZERO)
-	var note := journal.greeting()
-	if evening:
-		var entry: Dictionary = journal.entries.back()
-		if entry.done:
-			caption("OBJETIVO COMPLETADO    +"+Colony.format_bytes(entry.reward),365,113,GLOW)
-		else:
-			caption("OBJETIVO PENDIENTE",365,113,FIRE)
-		caption(entry.title,320,143,IVORY)
-		caption(entry.totals,320,166,IVORY)
-		caption(entry.works,320,184,IVORY)
-		note = entry.note
-	else:
-		caption("RECOMPENSA    +"+Colony.format_bytes(Journal.REWARD),365,113,GLOW)
-		caption(Journal.TITLES[journal.goal],320,149,IVORY,2)
-		if journal.goal==Journal.Goal.WORKSHOP:
-			caption(journal.hint(state),320,178,MINT)
-			caption("CON EL COMPILADOR HAREMOS UNA BALIZA PARA LLEGAR AL FRAGMENTO VIOLETA.",320,193,MINT)
-		else:
-			caption(journal.hint(state),320,185,MINT)
-	if not note.is_empty():
-		box(83,211,474,1,EDGE)
-		caption(note,320,225,FIRE)
-	page_button(NEXT_DAY,"CONTINUAR" if evening else "EMPEZAR",true)
 
 func action_frame(i: int) -> Color:
 	var rect := slot(i)
@@ -492,6 +538,8 @@ func action_frame(i: int) -> Color:
 func draw_population() -> void:
 	var titles := ["CREAR G0","FORMAR G1","FORMAR G2"]
 	var costs := [Colony.format_bytes(Colony.BIRTH_COST),"2 G0","4 G1 LIBRES"]
+	if state.total_orbs<Colony.FIRST_DELIVERIES:
+		costs[0] = "%d DE %d ORBES" % [state.total_orbs,Colony.FIRST_DELIVERIES]
 	for i in range(3):
 		var p := slot(i).get_center()
 		var tint := action_frame(i)

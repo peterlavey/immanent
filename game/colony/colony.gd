@@ -2,6 +2,7 @@ extends RefCounted
 
 const BYTE_UNITS := ["B","KB","MB","GB","TB","PB","EB"]
 const BIRTH_COST := 10
+const FIRST_DELIVERIES := 5
 const ORB_DATA := 4
 const SIGNAL_PERIOD := 10
 enum Action { BIRTH, G1, G2, BUILD }
@@ -16,12 +17,13 @@ const LOTS := [
 	Vector2(-160,0),Vector2(-128,-32)
 ]
 
+var total_orbs := 0
 var daily_orbs := 0
 var daily_fusions := 0
 var daily_builds: Array[String] = []
 var cycle := 0
 var data := 0 # Bytes enteros
-var available := [2, 0, 0]
+var available := [1, 0, 0]
 var received_at := 0
 var buildings := {}
 var jobs := {}
@@ -65,6 +67,7 @@ func rate() -> int:
 	return 1 + 3 * available[1] + 15 * available[2]
 
 func collect(orbs: int) -> void:
+	total_orbs += orbs
 	daily_orbs += orbs
 	data += orbs*ORB_DATA
 	if built(Kind.ARCHIVE): samples = mini(SAMPLES,samples+orbs)
@@ -74,7 +77,7 @@ func collect(orbs: int) -> void:
 
 func can(action: int) -> bool:
 	match action:
-		Action.BIRTH: return data >= BIRTH_COST
+		Action.BIRTH: return total_orbs >= FIRST_DELIVERIES and data >= BIRTH_COST
 		Action.G1, Action.G2: return available[action - 1] >= (1 << action)
 		Action.BUILD: return available[1] > 0 or not buildings.is_empty() or not jobs.is_empty()
 	return false

@@ -16,12 +16,15 @@ func _ready() -> void:
 	assert(Colony.format_bytes(1000000)=="1 MB")
 	assert(Colony.format_bytes(1250000000)=="1,25 GB")
 	var balance := Colony.new()
+	balance.total_orbs = Colony.FIRST_DELIVERIES
 	balance.data = 999999
 	balance.collect(1)
 	assert(Colony.format_bytes(balance.data)=="1 MB")
 	balance.act(A.BIRTH)
 	assert(balance.data==999993)
 	check_walkers()
+	check_first_deliveries()
+	check_quiet_day()
 	check_overnight()
 	var scout := Walkers.new()
 	scout.rng.seed = 81
@@ -41,6 +44,7 @@ func _ready() -> void:
 	assert(scout.recovered)
 	print("Un G0 cruza el antiguo límite. Se puede recuperar el fragmento tras una fusión")
 	var idle := Colony.new()
+	idle.available[0] = 2
 	var workers := Walkers.new()
 	workers.rng.seed = 42
 	workers.sync(2,true)
@@ -50,6 +54,8 @@ func _ready() -> void:
 	print("C20 con dos G0 ",Colony.format_bytes(idle.data))
 	assert(idle.data==20+Colony.ORB_DATA*(workers.bodies[0].deliveries+workers.bodies[1].deliveries) and idle.buildings.is_empty())
 	var c := Colony.new()
+	c.total_orbs = Colony.FIRST_DELIVERIES
+	c.available[0] = 2
 	c.act(A.G1)
 	assert(c.rate()==4 and not c.build(0,0))
 	for i in range(10): c.tick()
@@ -101,7 +107,33 @@ func _ready() -> void:
 	Discoveries.genezi_intro_seen = seen
 	var play = intro.colony
 	play.set_process(false)
+	if "--bito" in OS.get_cmdline_user_args():
+		for page in play.bito.pages.size():
+			for frame in range(240):
+				play._process(1.0/30)
+				await get_tree().process_frame
+				if play.bito.complete: break
+			for frame in range(36):
+				play._process(1.0/30)
+				await get_tree().process_frame
+			press(play,KEY_ENTER)
+		for frame in range(130):
+			play._process(1.0/30)
+			await get_tree().process_frame
+		intro.queue_free()
+		await get_tree().process_frame
+		get_tree().quit()
+		return
+	for frame in range(18): play._process(1.0/60)
+	var seen_letters: int = play.bito.letters
+	assert(seen_letters>0 and not play.bito.complete and play.bito.syllable>0)
+	assert(play.bito.stream!=null and play.bito.vowels.size()==5)
+	press(play,KEY_V)
+	assert(not play.bito.audible)
+	press(play,KEY_V)
 	press(play,KEY_ESCAPE)
+	play._process(3)
+	assert(play.bito.letters==seen_letters)
 	press(play,KEY_DOWN)
 	press(play,KEY_DOWN)
 	press(play,KEY_ENTER)
@@ -110,21 +142,30 @@ func _ready() -> void:
 	press(play,KEY_ESCAPE)
 	press(play,KEY_ESCAPE)
 	assert(not play.paused and play.journal.phase==play.Journal.Phase.MORNING)
+	press(play,KEY_ENTER)
+	assert(play.bito.page==0 and play.bito.complete)
+	press(play,KEY_ENTER)
 	play._process(60)
+	assert(play.bito.page==1 and play.bito.complete and play.bito.gesture==play.Bito.Gesture.WONDER)
+	press(play,KEY_ENTER)
+	play._process(60)
+	assert(play.bito.last and play.bito.text.contains("MINAR") and play.bito.gesture==play.Bito.Gesture.EAGER)
 	press(play,KEY_2)
-	assert(play.state.cycle==0 and play.state.available==[2,0,0])
+	assert(play.state.cycle==0 and play.state.available==[1,0,0])
 	if "--days" in OS.get_cmdline_user_args():
 		await snapshot(play,"dia")
 	press(play,KEY_ENTER)
 	press(play,KEY_SPACE)
 	press(play,KEY_RIGHT)
-	assert(play.actions()==[A.G1] and play.selected==A.G1)
-	assert(play.swarm.bodies.size()==2)
-	assert(play.swarm.orbs.size()==2)
+	play.swarm.rng.seed = 42
+	assert(play.actions().is_empty() and play.selected==-1)
+	assert(play.guidance().contains("ESPERA"))
+	assert(play.swarm.bodies.size()==1)
+	assert(play.swarm.orbs.size()==1)
 	for o in play.swarm.orbs:
 		assert(Walkers.distance_on_ground(o.ground-Walkers.CENTER)>Walkers.RADIUS)
 	for w in play.swarm.bodies: assert(w.target==null)
-	assert(play.area(A.G1).get_center().x==320 and play.area(A.G2)==Rect2())
+	assert(play.area(A.G1)==Rect2() and play.area(A.G2)==Rect2())
 	press(play,KEY_5)
 	assert(not play.planning)
 	play._process(.45)
@@ -141,7 +182,7 @@ func _ready() -> void:
 		play._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert(play.state.cycle==0)
 	play._process(2.35)
-	assert(play.state.data==2)
+	assert(play.state.data==2 and play.guidance().contains("VUELVE"))
 	for w in play.swarm.bodies: assert(w.task==Walkers.Task.CARRY)
 	var position_before: Vector2 = play.swarm.bodies[0].floor_pos
 	play._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
@@ -151,15 +192,32 @@ func _ready() -> void:
 	play._process(.45)
 	assert(play.swarm.bodies[0].task==Walkers.Task.UNLOAD and play.state.data==3)
 	play._process(1.25)
-	assert(play.state.data==12 and play.actions()==[A.BIRTH,A.G1])
+	assert(play.guidance().contains("4 B"))
+	assert(play.state.data==8 and play.state.daily_orbs==1 and play.actions().is_empty())
 	play._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 	play._process(5)
 	assert(play.state.cycle==4 and is_equal_approx(play.fraction,.5))
 	play._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
-	assert(play.state.data==12)
-	play._process(.5)
+	assert(play.state.data==8)
+	play._process(1.5)
+	assert(play.state.data==10 and play.journal.reward==0)
+	press(play,KEY_1)
+	press(play,KEY_2)
+	assert(play.state.available==[1,0,0] and play.guidance().contains("1 DE 5"))
+	while play.state.total_orbs<Colony.FIRST_DELIVERIES and play.state.cycle<60:
+		assert(play.actions().is_empty() and play.journal.reward==0)
+		play._process(1)
+	var opening: int = play.state.cycle
+	print("Quinta entrega C",opening," saldo ",play.state.data)
+	assert(play.state.total_orbs==5 and play.state.data==opening+20+play.Journal.REWARD)
+	assert(play.reward_until>play.time and play.suggested()==A.BIRTH)
+	if "--days" in OS.get_cmdline_user_args():
+		await snapshot(play,"objetivo")
+	press(play,KEY_ENTER)
+	assert(play.state.available==[2,0,0] and play.suggested()==A.BIRTH)
+	assert(play.area(A.G1).get_center().x==320)
 	assert(play.actions()==[A.BIRTH,A.G1])
-	press(play,KEY_LEFT)
+	press(play,KEY_RIGHT)
 	assert(play.selected==A.BIRTH)
 	press(play,KEY_RIGHT)
 	var confirm := InputEventJoypadButton.new()
@@ -179,7 +237,7 @@ func _ready() -> void:
 	assert(play.visible and not play.planning)
 	play._process(8)
 	assert(play.fusions.is_empty())
-	assert(play.state.cycle==13 and play.suggested()==A.BUILD)
+	assert(play.state.cycle==opening+8 and play.suggested()==A.BUILD)
 	assert(play.music.playing and not play.music.awakened)
 	press(play,KEY_4)
 	if "--capture" in OS.get_cmdline_user_args():
@@ -201,46 +259,41 @@ func _ready() -> void:
 		await snapshot(play,"pausa")
 	press(play,KEY_1)
 	play._process(30)
-	assert(play.state.cycle==13 and play.state.jobs[9].left==12 and not play.state.available[0])
+	assert(play.state.cycle==opening+8 and play.state.jobs[9].left==12 and not play.state.available[0])
 	press(play,KEY_UP)
 	press(play,KEY_ENTER)
 	play._process(30)
-	assert(play.state.cycle==13 and not play.visible)
+	assert(play.state.cycle==opening+8 and not play.visible)
 	intro.demo = false
 	intro.show_page(intro.Page.SIGNAL)
-	assert(intro.colony==play and play.visible and play.state.cycle==13)
+	assert(intro.colony==play and play.visible and play.state.cycle==opening+8)
 	assert(not play.crt.visible)
 	press(play,KEY_ESCAPE)
 	press(play,KEY_UP)
 	press(play,KEY_UP)
 	press(play,KEY_ENTER)
-	assert(play.paused and play.crt.visible and play.state.cycle==13)
+	assert(play.paused and play.crt.visible and play.state.cycle==opening+8)
 	press(play,KEY_ESCAPE)
 	play._process(3)
 	if "--capture" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://docs/obra.png")
 		play._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
-	play._process(8)
-	assert(play.journal.reward==0)
-	var before_reward: int = play.state.data
-	play._process(1)
-	assert(play.state.data==before_reward+1+play.Journal.REWARD)
-	assert(play.reward_until>play.time)
-	if "--days" in OS.get_cmdline_user_args():
-		await snapshot(play,"objetivo")
-	play._process(94.75)
+	play._process(9)
+	assert(play.state.built(K.WORKSHOP) and play.journal.reward==10)
+	play._process(119.75-play.state.cycle)
 	assert(play.state.cycle==119 and play.journal.entries.is_empty())
 	play._process(.25)
-	assert(play.journal.entries[0].reward==10 and play.journal.entries[0].totals.contains("+435 B"))
+	assert(play.journal.entries[0].totals.contains("ORBES  5"))
+	assert(play.journal.entries[0].reward==10 and play.state.data==452-3*opening)
 	assert(play.state.cycle==120 and play.journal.entries[0].done)
 	assert(play.journal.entries[0].totals.contains("FUSIONES  1"))
 	assert(play.journal.entries[0].works.contains("COMPILADOR"))
-	assert(play.journal.entries[0].note.contains("COMPILADOR"))
+	assert(play.journal.entries[0].note.contains("ERAN UNO"))
 	if "--days" in OS.get_cmdline_user_args():
 		await snapshot(play,"bitacora")
 	resume_day(play)
-	assert(play.journal.greeting().is_empty())
+	assert(play.journal.morning(play.state)[0].contains("NUESTRA LUZ"))
 	play._process(3)
 	for i in range(Colony.LOTS.size()):
 		assert(play.lot_at(play.site_position(i))==i)
@@ -300,6 +353,9 @@ func _ready() -> void:
 	assert(play.forming(2,0))
 	play._process(8.75)
 	assert(play.state.cycle==480 and play.journal.entries.size()==4)
+	for entry in play.journal.entries:
+		assert(entry.note.length()<=68)
+		assert(entry.note.split("\n").size()==2)
 	assert(play.journal.entries[3].done and play.journal.entries[3].note.contains("HOLA"))
 	press(play,KEY_LEFT)
 	press(play,KEY_RIGHT)
@@ -455,6 +511,7 @@ func check_depth(play: Node2D) -> void:
 	# Nodo inferior izquierda, con el G0 detrás y delante del mismo compilador.
 	play.planning = false
 	play.state = Colony.new()
+	play.state.total_orbs = Colony.FIRST_DELIVERIES
 	play.state.buildings[6] = K.WORKSHOP
 	play.swarm = Walkers.new()
 	play.swarm.sync(1)
@@ -481,18 +538,65 @@ func resume_day(play: Node) -> void:
 	play._process(50)
 	assert(play.state.cycle==cycle and play.state.data==balance)
 	press(play,KEY_ENTER)
-	play._process(50)
-	assert(play.state.cycle==cycle and play.state.data==balance)
-	press(play,KEY_ENTER)
+	while play.journal.phase==play.Journal.Phase.MORNING:
+		play._process(50)
+		assert(play.state.cycle==cycle and play.state.data==balance)
+		press(play,KEY_ENTER)
 
 func snapshot(play: Node, filename: String) -> void:
+	if play.journal.phase!=play.Journal.Phase.ACTIVE and not play.paused:
+		play._process(6)
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png("res://docs/"+filename+".png")
 	play._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 
+func check_quiet_day() -> void:
+	var journal := preload("res://game/colony/journal.gd").new()
+	var c := Colony.new()
+	var solo := Walkers.new()
+	solo.rng.seed = 42
+	solo.sync(1,true)
+	assert(journal.dialogue(c)[1][1].contains("ÁMBAR"))
+	journal.confirm(c)
+	for i in range(journal.STEPS):
+		c.collect(solo.advance(1,1))
+		c.tick()
+		journal.check_goal(c)
+	journal.close_day(c)
+	assert(journal.entries[0].note.contains("PRIMER ORBE") and journal.reward==10)
+	journal.confirm(c)
+	assert(journal.morning(c)[1].contains("VIOLETA") and journal.hint(c).contains("CREE OTRO"))
+	print("Primer día sin intervenir, orbes ",c.total_orbs," y nota del primer orbe OK")
+
+func check_first_deliveries() -> void:
+	var journal := preload("res://game/colony/journal.gd").new()
+	var c := Colony.new()
+	journal.confirm(c)
+	c.collect(4)
+	journal.close_day(c)
+	assert(not journal.entries[0].done and not c.can(A.BIRTH))
+	journal.confirm(c)
+	assert(journal.goal==journal.Goal.FIRST_ORBS)
+	journal.confirm(c)
+	c.collect(1)
+	assert(journal.check_goal(c) and c.can(A.BIRTH))
+	journal.close_day(c)
+	journal.confirm(c)
+	assert(journal.goal==journal.Goal.WORKSHOP and journal.hint(c).contains("CREE OTRO"))
+	journal.confirm(c)
+	assert(c.can(A.BIRTH) and c.daily_orbs==0)
+	c.act(A.BIRTH)
+	c.act(A.BIRTH)
+	c.act(A.G1)
+	assert(c.available==[1,1,0])
+	print("Entregas acumuladas, nacimiento y fusión con un recolector libre OK")
+
 func check_overnight() -> void:
 	var journal := preload("res://game/colony/journal.gd").new()
 	var c := Colony.new()
+	c.total_orbs = Colony.FIRST_DELIVERIES
+	c.available[0] = 2
+	journal.goal = journal.choose(c)
 	journal.confirm(c)
 	c.act(A.G1)
 	for i in range(journal.STEPS-1): c.tick()
@@ -502,7 +606,7 @@ func check_overnight() -> void:
 	assert(journal.entries[0].reward==0)
 	assert(not journal.entries[0].done and c.jobs[0].left==11)
 	journal.confirm(c)
-	assert(journal.hint(c).contains("SIGUE EN PROCESO"))
+	assert(journal.hint(c).contains("EN PROCESO"))
 	journal.confirm(c)
 	for i in range(journal.STEPS): c.tick()
 	journal.close_day(c)
