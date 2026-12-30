@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inmanent · Laboratorio</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:3vw;max-width:1240px;background:#090d14;color:#edf3ff;font:16px/1.5 system-ui}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:9px}header{justify-content:space-between;margin-bottom:24px}b,small,summary{font:600 13px monospace;letter-spacing:.08em;color:#82ead0}header b{font-size:20px;letter-spacing:.26em}main{display:grid;grid-template-columns:1.7fr 1fr;gap:24px}section,aside{min-width:0}article,aside{background:#111925;border:1px solid #263649;padding:20px;border-radius:14px}article{margin-top:14px}button,select{font:inherit;font-size:14px;background:#1a2938;color:inherit;border:1px solid #40556a;padding:10px 13px;border-radius:7px;cursor:pointer}button:enabled:hover,button:focus-visible{background:#90f3d9;color:#09121b}button:disabled{opacity:.46;cursor:default}h1,h2,p{margin:0 0 12px}h1{font-size:clamp(24px,3vw,36px)}h2{font-size:18px}p,#log{color:#b7c8da}#log{font:14px/1.8 monospace}#art{overflow:hidden;border-radius:14px;background:#050810}svg{width:100%;display:block}#stats{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:16px 0;font:16px monospace;color:#86ecd6}#choices{margin:16px 0}#choices button{flex:auto}hr{border:0;border-top:1px solid #344053;margin:20px 0}#warning{color:#ffbc84}#goals{line-height:2}summary{cursor:pointer;margin-top:16px}@media(max-width:800px){main{grid-template-columns:1fr}}
+
+body.ride{max-width:none;padding:0;background:#050810}
+.ride header,.ride aside,.ride article>:not(#choices){display:none}
+.ride main{display:block}
+.ride section{min-height:100svh;display:grid;align-content:center}
+.ride #art{border-radius:0}
+.ride article{background:none;border:none;margin:0;padding:0;height:80px}
+.ride #choices{justify-content:center}
+.ride button{flex:0 1 auto!important;background:transparent;border-color:#a16a51;color:#ffdbad}
+@media(prefers-reduced-motion:no-preference){
+.ride .wind{animation:drift .82s linear infinite}
+.ride .gallop{animation:bob .42s ease-in-out infinite alternate}
+.ride .legs{animation:kick .42s infinite alternate}
+.ride .back{animation-direction:alternate-reverse}
+.ride .beat{animation:pulse 1.3s infinite}
+.ride .failing{animation:fail 1.7s infinite}
+}
+@keyframes drift{to{transform:translateX(-180px)}}
+@keyframes bob{to{transform:translateY(-5px)}}
+@keyframes kick{from{transform:skewX(-24deg)}to{transform:skewX(24deg)}}
+@keyframes pulse{0%,28%,100%{opacity:.7}15%,43%{opacity:1;filter:drop-shadow(0 0 5px #abffff)}}
+@keyframes fail{0%,10%,47%,100%{opacity:.27}6%,43%{opacity:1}}
+</style>
+<header><b>INMANENT</b><nav><button id="sound" aria-pressed="false" title="Sonido (M)">Activar sonido</button><select id="mode" aria-label="Escenario"><option value="start">Origen</option><option value="edge">Frontera</option><option value="end">Convergencia</option></select><button id="reset">Reiniciar</button><button id="pause">Pausar</button><button id="step">+1 ciclo</button></nav></header>
+<main><section><div id="art"></div><article><small id="layer"></small><h1 id="title"></h1><p id="story"></p><div id="stats"></div><div id="warning" role="status"></div><div id="choices" class="row"></div></article></section>
+<aside><small>OBJETIVO ACTUAL</small><h2 id="goal"></h2><p id="hint"></p><hr><small>CONDICIONES DE SALIDA</small><div id="goals"></div><hr><small>BITÁCORA</small><div id="log"></div><details><summary>Reglas del laboratorio</summary><p>El núcleo aporta 1 dato (D) por ciclo. La fusión en lote usa las clases disponibles y compra los G0 que faltan. El G8 lleva una corona. La cabalgata avanza sola. Un día dura 24 ciclos. El explorador avanza un paso por ciclo y regresa por la misma ruta. Un solo circuito cabe en esta versión. Puedes cambiar de mejora al subir. La pausa manual permite actuar y avanzar de a un ciclo.</p></details></aside></main>
+<audio id="heart" preload="auto" src="audio/latido.wav"></audio>
+<script src="pulsos.js"></script><script src="model.js"></script><script src="desert.js"></script>
+<script>
+const el=id=>document.getElementById(id)
+let s,paused,timer,previous
+function scene(){
+ const w=s.world
+ let a='<defs><radialGradient id="halo"><stop offset=".3" stop-color="#fff"/><stop offset=".45" stop-color="#ff9980"/><stop offset=".6" stop-color="#7742aa"/><stop offset="1" stop-color="#050810"/></radialGradient></defs>'
+ for(let i=1;i<140;i++)a+='<circle cx="'+i*193%720+'" cy="'+i*i*71%320+'" r=".9" fill="#8094b7"/>'
+ if(w===0||w===4) a+='<circle cx="360" cy="160" r="205" fill="url(#halo)"/><circle cx="360" cy="160" r="91" fill="'+(w===0?'#04040b':'#256998')+'"/><ellipse cx="360" cy="160" rx="315" ry="34" transform="rotate(-12 360 160)" fill="none" stroke="#ffdfa8" stroke-width="5"/><path d="M0 0L145 320H0 M720 0L575 320H720" fill="#171e2b"/>'
+ if(w===1)a+='<path fill="#7263a4" d="M90 115L165 40 280 74 308 153 215 211 119 180Z"/><path fill="#b59ae4" d="M90 115L165 40 196 106 119 180Z"/><ellipse cx="148" cy="119" rx="28" ry="44" fill="#090b18"/><path stroke="#9988cb" stroke-width="15" fill="none" d="M155 178Q205 239 110 282 M181 190Q225 205 220 310 M205 190Q260 290 390 224"/><rect x="373" y="60" width="284" height="195" stroke="#485368" stroke-width="14" fill="#102832"/><circle cx="515" cy="156" r="55" stroke="#73f6d2" fill="none"/><rect x="505" y="146" width="20" height="20" fill="#73f6d2"/>'
+ if(w===2){
+ a+='<g stroke="#193647">'+Array.from({length:25},(_,i)=>'<path d="M'+i*30+' 0v320 M0 '+i*30+'h720"/>').join('')+'</g><circle cx="120" cy="160" r="'+s.radius*65+'" stroke="#62dbbc" stroke-dasharray="6 6" fill="#19494366"/>'
+ rules.routes.forEach((r,i)=>{
+ const x=120+r.distance*65,y=i?240:80
+ a+='<path d="M120 160H'+x+'V'+y+'" stroke="'+(s.route===i?'#ffce85':'#506078')+'" stroke-width="5" fill="none"/><text x="'+x+'" y="'+(y-16)+'" text-anchor="middle" fill="white" font-size="18">'+r.name+'</text>'
+ })
+ a+='<path d="M90 130h60v60H90Z" fill="#479988"/><path d="M104 144h32v32h-32Z" fill="#afffea"/>'
+ if(s.trip)a+='<g transform="translate('+(120+65*s.trip.pos)+' 160)" stroke="#ffcb76" stroke-width="5"><path d="M-8 -21h16v16H-8Z M0 -5V8 M-10 18V8H10V18"/></g>'
+ } 
+ if(w===3||w===5) a+=desert(s)
+ el('art').innerHTML='<svg viewBox="0 0 720 320" aria-hidden="true">'+a+'</svg>'
+}
+function render(){
+ const w=s.world,r=rules.routes[s.route],g=goals(s),risk=r?Math.max(0,2*(r.distance-s.radius)-1):0
+ const descriptions=[
+ ['La última órbita','Elian, Mara e Ivo contemplan el reinicio. Un segundo de la nave puede comprar un año de vida al otro lado del cristal.','Desplegar la simulación','Cuando llegue un fragmento, Ivo podrá reconstruir las memorias.'],
+ ['El laboratorio de Oru','La guerra ha dividido a los Godhead. La misión dispone de una sola ranura de hardware. La colonia está suspendida.','Elegir hardware','El reloj acelera la producción. El soporte permite sobrevivir más ciclos fuera del núcleo.'],
+ ['El núcleo',s.trip?'Explorador en posición '+s.trip.pos+' · Exposición '+s.trip.exposed+'/'+tolerance(s):s.fragment?'El fragmento contiene recuerdos de personas que nunca han visto este lugar.':r?'Exposición prevista de ida y vuelta · '+risk+' ciclos. Límite · '+tolerance(s)+'.':'Conecta el archivo cercano o la cantera de mayor rendimiento.',
+ !r?'Elegir un circuito':!s.fragment?'Recuperar el fragmento':!s.archive?'Subir hasta la nave':!g[2]?'Reunir un G8 y cuatro G7':'Cruzar las dos fronteras',
+ !s.fragment?'Cada paso fuera del radio consume autonomía. Ampliar el radio protege tanto la ida como el regreso.':!s.archive?'En el laboratorio, vuelve a subir para visitar a Ivo.':'Desde G2 puedes fusionar en lote. En el desierto, los filamentos se apagan y el cuerpo se inclina antes de caer. El pulso de reserva protege al grupo una sola vez.'],
+ ['El desierto de silicio','','',''],
+ ['El primer día','La implosión concede eones a la humanidad. Mucho después, un visitante gira la cabeza dentro de un traje humanoide. Por primera vez, vemos sus dos ojos negros.','Simulación completada','En la Tierra, un libro comienza con el Génesis.'],
+ ['Silencio','La última montura se detuvo fuera del radio de captura.','Reintentar la travesía','El escenario Convergencia permite ensayar otra ruta.']]
+ const d=descriptions[w]
+ ;['title','story','goal','hint'].forEach((id,i)=>el(id).textContent=d[i])
+ el('layer').textContent=['00 / NAVE','01 / GODHEAD','02 / GENEZI','03 / PLACA MADRE','04 / TIERRA','03 / PLACA MADRE'][w]
+ el('stats').innerHTML=(w===2?[s.data+' D','+'+income(s)+' D/c','Radio '+s.radius,...s.units.map((n,i)=>'G'+i+' ×'+n)]:w===3?[]:[s.tech==='life'?'Soporte vital':s.tech?'Reloj rápido':'Genezis']).map(x=>'<span>'+x+'</span>').join('')
+ el('warning').textContent=w===2&&s.cycle>=rules.warning&&s.cycle<rules.storm?(s.shield?'Escudo activo':'⚠ Descarga en '+(rules.storm-s.cycle)+' ciclos. Perderás la mitad de los datos.'):''
+ el('goals').innerHTML=g.map((v,i)=>(v?'✓ ':'○ ')+['Memorias reconstruidas','Fragmento y hardware','Un G8 y cuatro G7'][i]).join('<br>')
+ el('log').innerHTML='Colonia · '+(w===2&&!paused?frequency(s)+' Hz':'suspendida')+' · C'+s.cycle+' · Día '+(1+Math.floor(s.cycle/rules.day))+'<br>'+s.log.join('<br>')
+ el('pause').disabled=w!==2
+ el('pause').textContent=paused?'Reanudar':'Pausar'
+ el('step').disabled=w!==2||!paused
+ const box=el('choices'),list=actions(s)
+ if(box.dataset.labels!==list.map(a=>a.label).join('|')){
+ box.dataset.labels=list.map(a=>a.label).join('|')
+ box.replaceChildren(...list.map((a,i)=>{
+ const b=document.createElement('button');b.textContent=a.label;b.onclick=()=>{
+   const before=s.units.slice()
+   act(s,i)
+   if(s.world===2 && previous===2){
+     const raised=s.units.findIndex((n,j)=>n>before[j])
+     if(raised>=0) pulsos.play(s,raised===0?'birth':'fusion')
+   }
+   render()
+ };return b
+ }))
+ }
+ list.forEach((a,i)=>box.children[i].disabled=!a.enabled)
+ document.body.classList.toggle('ride',w===3)
+ scene()
+ if(w!==previous){
+ pulsos.silence()
+ if(w===3) pulsos.play(s,'ride')
+ if(w===4) pulsos.play(s,'ending')
+ clearInterval(timer);timer=null
+ if(w===3||previous===3) window.scrollTo(0,0)
+ if(previous!==undefined&&w<3&&!matchMedia('(prefers-reduced-motion: reduce)').matches) el('art').animate([{transform:'scale('+(w>previous?.65:1.18)+')',opacity:.35},{transform:'scale(1)',opacity:1}],400)
+ previous=w
+ }
+ const delay=w===2&&!paused?1000/frequency(s):w===3&&s.leg<rules.legs.length?rules.strideMs:0
+ if(delay&&!timer)timer=setInterval(()=>{if(!document.hidden){if(s.world===3){
+   ride(s)
+   if(s.world===3) pulsos.play(s,'ride')
+ }else tick(s)
+ render()}},delay)
+ if(!delay){clearInterval(timer);timer=null}
+}
+function reset(){pulsos.silence();clearInterval(timer);timer=null;s=scenario(el('mode').value);paused=el('mode').value==='edge';render()}
+el('mode').onchange=el('reset').onclick=reset
+el('pause').onclick=()=>{paused=!paused;render()}
+el('step').onclick=()=>{tick(s);render()}
+reset()
+</script>
+</html>

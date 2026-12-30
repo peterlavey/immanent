@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource path="res://game/intro/galeria.gd" type="Script" id="1"]
+
+[node name="Galeria" type="Node"]
+script = ExtResource("1")
