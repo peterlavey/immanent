@@ -1,5 +1,7 @@
 extends RefCounted
 
+signal picked_up
+
 const CENTER := Vector2(320,160)
 const RADIUS := 178.0
 const PROJECTION := Vector2(1,.46)
@@ -182,12 +184,15 @@ func sync(count: int, initial := false) -> void:
 		if initial: spawn_orb(w.side,true)
 		bodies.append(w)
 
-func tap(point: Vector2) -> void:
+func tap(point: Vector2) -> bool:
+	var jumped := false
 	for w in bodies:
 		var offset := w.floor_pos - Vector2(0,w.height+12) - point
 		if offset.length() < 52 and w.task != Task.UNLOAD:
+			jumped = true
 			w.lift = 155
 			w.velocity.x += 95 * signf(offset.x)
+	return jumped
 
 func advance(delta: float, count: int) -> int:
 	var delivered := 0
@@ -244,6 +249,7 @@ func move(w: Walker, dt: float) -> bool:
 				orbs.erase(w.target)
 				w.target = null
 				w.task = Task.CARRY
+				picked_up.emit()
 				w.squash = .7
 				w.facing = -w.side
 				w.velocity *= .15

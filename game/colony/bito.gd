@@ -6,12 +6,19 @@ const RATE := 22050
 const VOWELS := "AEIOUÁÉÍÓÚ"
 var vowels: Array[AudioStreamWAV] = []
 var pages: Array = []
+var engineer_pages: Array[int] = []
+var reader_pages: Array[int] = []
+var reader: bool:
+	get: return page in reader_pages
+var engineer: bool:
+	get: return page in engineer_pages
 var page := 0
 var letters := 0
 var elapsed := 0.0
 var next_letter := 0.0
 var syllable := -1.0
 var audible := true
+var resting := false
 var lines: Array
 var text := ""
 var gesture := Gesture.WRITE
@@ -47,7 +54,10 @@ func vowel(formants: Vector2) -> AudioStreamWAV:
 	clip.data = data
 	return clip
 
-func begin(dialogue: Array) -> void:
+func begin(dialogue: Array, spoken_by_g1: Array[int] = [], spoken_by_g2: Array[int] = [], bedtime := false) -> void:
+	resting = bedtime
+	engineer_pages = spoken_by_g1
+	reader_pages = spoken_by_g2
 	pages = dialogue
 	page = 0
 	start_page()
@@ -60,7 +70,7 @@ func start_page() -> void:
 	elapsed = 0
 	next_letter = .12
 	syllable = -1
-	gesture = Gesture.WRITE
+	gesture = Gesture.SOFT if resting else Gesture.WRITE
 
 func advance(delta: float) -> void:
 	elapsed += delta
@@ -74,23 +84,25 @@ func advance(delta: float) -> void:
 			next_letter += .16 if letter=="," else .27
 			continue
 		var line: String = lines[0 if letters<=lines[0].length() else 1]
-		if "HOLA" in line or "LLAMABA" in line or "ERAN UNO" in line:
+		if resting or "DIJE HOLA" in line or "LLAMABA" in line:
 			gesture = Gesture.SOFT
-		elif "¿" in line or "LUZ ÁMBAR" in line:
+		elif "¿" in line or "CRISTAL ÁMBAR" in text:
 			gesture = Gesture.WONDER
-		elif "MINAR" in line or "PISTA" in line or "!" in line or "SEÑAL" in line:
+		elif "MINAR" in text or "PISTA" in line or "!" in line or "SEÑAL" in line:
 			gesture = Gesture.EAGER
 		else:
 			gesture = Gesture.WRITE
-		next_letter += .045 if gesture==Gesture.SOFT else .032
+		next_letter += .055 if reader else .028 if engineer else .045 if gesture==Gesture.SOFT else .032
 		var index := VOWELS.find(letter)
-		if index<0 or elapsed-syllable<.102 or elapsed-next_letter>.05: continue
+		if index<0 or elapsed-syllable<(.15 if engineer else .102) or elapsed-next_letter>.05: continue
 		syllable = elapsed
 		if not audible: continue
 		stream = vowels[index%5]
 		var lift := .17 if gesture==Gesture.WONDER else .09 if gesture==Gesture.EAGER else 0.0
 		pitch_scale = .94+lift+.09*sin(letters*1.7)-(.14 if gesture==Gesture.SOFT else 0.0)
-		volume_db = -19 if gesture==Gesture.SOFT else -13
+		if engineer: pitch_scale = .73+.045*sin(letters*1.2)+lift*.4
+		if reader: pitch_scale = .84+.035*cos(letters*.4)
+		volume_db = -19 if reader or gesture==Gesture.SOFT else -13
 		play()
 
 # Solo la última confirmación entrega el control a la colonia.

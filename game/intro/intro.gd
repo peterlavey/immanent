@@ -24,19 +24,24 @@ var card := 0
 var elapsed := 0.0
 var demo := true
 var preview := false
+var genezi_intro_seen := false
 var colony: Node2D
+var effects := preload("res://game/colony/effects.gd").new()
 
 func _enter_colony() -> void:
 	if demo or preview or world != Discoveries.World.GENEZI:
 		return
 	if not colony:
-		colony = preload("res://game/colony/play.gd").new()
+		colony = preload("res://game/colony/play.gd").new(effects)
 		add_child(colony)
 		colony.leave.connect(_leave_colony)
+		colony.passage.arrived.connect(Discoveries.discover.bind(Discoveries.World.GODHEAD))
+		colony.passage.boarded.connect(Discoveries.discover.bind(Discoveries.World.HUMAN))
 	set_process(false)
 	set_process_unhandled_input(false)
 	colony.show()
-	colony.music.enter()
+	if colony.cycle_title_time < 0 or colony.journal.number() > 0:
+		colony.music.enter()
 	colony.queue_redraw()
 
 func _leave_colony() -> void:
@@ -55,6 +60,7 @@ func _ready() -> void:
 	project_started.connect(_enter_colony)
 	world = Discoveries.World.HUMAN
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	add_child(effects)
 	add_child(speaker)
 	add_child(score)
 	score.stream = preload("res://game/intro/prologo.wav")
@@ -85,7 +91,7 @@ func finish_story() -> void:
 		show_page(Page.TITLE)
 		return
 	if not preview and world == Discoveries.World.GENEZI:
-		Discoveries.finish_genezi_intro()
+		genezi_intro_seen = true
 	show_page(Page.READY)
 
 func show_page(next: Page) -> void:
@@ -113,7 +119,7 @@ func advance(manual := false) -> void:
 				show_page(Page.STORY)
 				return
 			world = Discoveries.World.GENEZI
-			if Discoveries.genezi_intro_seen:
+			if genezi_intro_seen:
 				show_page(Page.SIGNAL)
 			else:
 				show_page(Page.STORY)
@@ -166,6 +172,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	demo = false
+	if page != Page.CONTACT: effects.click()
 	advance(true)
 
 func label(text: String, y: int, size: int, gap: int, tint: Color) -> void:

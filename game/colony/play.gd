@@ -4,19 +4,30 @@ signal leave
 const A = Colony.Action
 const FONT = preload("res://game/intro/letras.png")
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-¿?!ÁÉÍÓÚÑ"
-const KEYS = [KEY_1, KEY_2, KEY_3, KEY_4]
+const KEYS = [KEY_1, KEY_2, KEY_3]
 const Journal = preload("res://game/colony/journal.gd")
 var journal := Journal.new()
 const Bito = preload("res://game/colony/bito.gd")
 var bito := Bito.new()
+var portrait := preload("res://game/colony/bito_portrait.gd").new()
+var engineer_portrait := preload("res://game/colony/engineer_portrait.gd").new()
+var arrival_at := -1.0
 var state := Colony.new()
+var dusk_seen := false
+const CYCLE_TITLE_DURATION := 2.4
+const TITLE_FADE := 0.45
+var cycle_title_time := 0.0
 var fraction := 0.0
 var focused := true
 var selected := -1
 var reward_until := 0.0
 var last_delivery := -1.0
 var last_amount := 0
+const Effects = preload("res://game/colony/effects.gd")
+var effects: Effects
 var music := preload("res://game/colony/music.gd").new()
+const Passage = preload("res://game/godhead/passage.gd")
+var passage := Passage.new()
 
 const SCREEN_SIZE := Vector2(640,360)
 const CURVATURE := Vector2(.014,.024)
@@ -27,14 +38,17 @@ var log_open := false
 var log_offset := 0
 var planning := false
 var blueprint := Kind.WORKSHOP
-var lot := 8
 var starts := {}
 var removing := false
 
+func _init(audio: Effects) -> void:
+	effects = audio
+
 func _ready() -> void:
 	add_child(music)
+	swarm.picked_up.connect(effects.cue.bind(effects.pickup))
+	leave.connect(effects.stop)
 	add_child(bito)
-	bito.begin(journal.dialogue(state))
 	var filter := ShaderMaterial.new()
 	filter.shader = preload("res://game/colony/crt.gdshader")
 	filter.set_shader_parameter("resolution",SCREEN_SIZE)
@@ -43,65 +57,132 @@ func _ready() -> void:
 	crt.size = SCREEN_SIZE
 	crt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(crt)
+	add_child(passage)
 	swarm.sync(state.available[0],true)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focused = false
+		passage.suspend(true)
+		effects.stop()
 		bito.stop()
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focused = true
+		passage.suspend(false)
 
 func _process(delta: float) -> void:
 	if paused or not focused or not is_visible_in_tree():
 		return
+	if passage.world != Passage.World.GENEZI:
+		passage.advance(delta)
+		music.outside = passage.lab_mix()
+		music.human = passage.human_mix()
+		music.void_depth = passage.void_depth()
+		return
+	if cycle_title_time>=0:
+		cycle_title_time += delta
+		if cycle_title_time>=CYCLE_TITLE_DURATION:
+			cycle_title_time = -1.0
+			if journal.phase==Journal.Phase.EVENING:
+				journal.confirm(state)
+				music.sunrise()
+			else:
+				music.enter()
+			rest_time = 0.0
+			bito.begin(journal.dialogue(state))
+			bito.next_letter = 1.6
+		queue_redraw()
+		return
 	if journal.phase!=Journal.Phase.ACTIVE:
+		if journal.phase in [Journal.Phase.EVENING,Journal.Phase.MORNING]:
+			rest_time += delta
 		bito.advance(delta)
 		queue_redraw()
 		return
 	swarm.sync(state.available[0])
-	while delta>0:
+	if arrival_at>=0: delta = minf(delta,maxf(0,arrival_at-time))
+	while delta>0 and not state.discovery_pending():
 		var step := minf(delta,1.0-fraction)
 		delta -= step
+		var previous := time
 		time += step
+		for fusion in fusions:
+			var impact := fusion.start + IMPACT
+			if previous < impact and time >= impact:
+				effects.born(fusion.kind)
 		swarm.expanded = state.powered
 		var orbs := swarm.advance(step,state.available[0])
+		if swarm.recovered and not state.fragment: effects.cue(effects.fragment)
 		state.fragment = swarm.recovered
 		if orbs>0:
 			state.collect(orbs)
+			effects.cue(effects.deposit)
 			last_delivery = time
-			last_amount = orbs*Colony.ORB_DATA
+			last_amount = orbs*state.crystal_value()
 		fraction += step
 		if fraction<1:
 			check_goal()
 			break
 		fraction = 0
 		var heard := state.received_at > 0
-		state.tick()
+		state.tick(arrival_at<0)
 		check_goal()
 		swarm.expanded = state.powered
 		if not state.can(selected): selected = -1
 		for site in starts.keys():
 			if not state.jobs.has(site):
 				starts.erase(site)
-				if lot==site: removing = false
+				effects.cue(effects.complete)
+				if blueprint==site: removing = false
 		if not heard and state.received_at:
+			effects.stop()
 			get_parent().speaker.play()
 			music.awaken()
-		if state.cycle%Journal.STEPS==0:
-			journal.close_day(state)
-			bito.begin(journal.dialogue(state))
-			if not journal.entries.back().note: bito.confirm()
-			selected = -1
-			removing = false
+		if journal.phase==Journal.Phase.LESSON and state.elapsed_seconds%Journal.SECONDS_PER_CYCLE!=0: break
+		if state.elapsed_seconds==Journal.FIRST_DUSK and not dusk_seen: break
+		if state.elapsed_seconds%Journal.SECONDS_PER_CYCLE==0:
+			close_cycle()
 			break
 	prune_fusions(state.available)
+	if journal.phase==Journal.Phase.ACTIVE and not dusk_seen and state.elapsed_seconds==Journal.FIRST_DUSK:
+		show_dusk()
+	elif journal.phase==Journal.Phase.ACTIVE and arrival_at>=0 and time>=arrival_at:
+		arrival_at = -1.0
+		selected = -1
+		if state.available[2]:
+			journal.phase = Journal.Phase.WELCOME
+			bito.begin(Journal.WELCOME,[],[1,3])
+		else:
+			journal.phase = Journal.Phase.ARRIVAL
+			bito.begin(Journal.ARRIVAL,[0,2,4])
+	elif journal.phase==Journal.Phase.ACTIVE and state.discovery_pending():
+		selected = -1
+		journal.phase = Journal.Phase.DISCOVERY
+		bito.begin(Journal.DISCOVERY,[0,2])
 	queue_redraw()
+
+func close_cycle() -> void:
+	journal.close_cycle(state)
+	planning = false
+	rest_time = 0.0
+	music.rest()
+	bito.begin(journal.dialogue(state),[],[],true)
+	if not journal.entries.back().note: bito.confirm()
+	selected = -1
+	removing = false
+
+func show_dusk() -> void:
+	dusk_seen = true
+	journal.phase = Journal.Phase.DUSK
+	selected = -1
+	bito.begin(journal.dialogue(state))
 
 func check_goal() -> void:
 	if journal.check_goal(state):
 		reward_until = time+3.0
+		if journal.phase==Journal.Phase.LESSON:
+			bito.begin(journal.dialogue(state))
 
 func actions() -> Array[int]:
 	var shown: Array[int] = []
@@ -109,69 +190,103 @@ func actions() -> Array[int]:
 		if state.can(i): shown.append(i)
 	return shown
 
-const PANEL := Rect2(0,43,122,206)
-const CLOSE := Rect2(96,46,24,22)
+func population_slots() -> int:
+	if state.g2_unlocked: return 3
+	return 2 if state.total_orbs>=Colony.FIRST_DELIVERIES else 1
 
 func slot(i: int) -> Rect2:
-	if i==A.BUILD: return Rect2(7,72,108,44)
-	return Rect2(87+158*i,278,150,48)
+	var count := population_slots()
+	if i>=count: return Rect2()
+	return Rect2(245+158*i-79*(count-1),278,150,48)
 
 func area(i: int) -> Rect2:
-	if not state.can(i) or (planning and i>=A.BUILD): return Rect2()
+	if planning or not state.can(i): return Rect2()
 	return slot(i)
 
-func board_pointer() -> Vector2:
-	var point := get_local_mouse_position()
+func board_pointer(point := get_local_mouse_position()) -> Vector2:
 	if not crt.visible: return point
 	var p := point * 2.0 / SCREEN_SIZE - Vector2.ONE
 	var cross_axis := Vector2(p.y,p.x)
 	var source := p * (Vector2.ONE * 1.006 + CURVATURE * cross_axis * cross_axis)
 	return (source + Vector2.ONE) * .5 * SCREEN_SIZE
 
-func population_input(event: InputEvent) -> bool:
-	if event is InputEventKey: return event.keycode in [KEY_1,KEY_2,KEY_3]
-	if event is InputEventMouseButton and event.button_index!=MOUSE_BUTTON_LEFT: return false
-	if event is InputEventMouseButton or event is InputEventMouseMotion:
-		return board_pointer().y>=275
-	return false
+func over_scope(point: Vector2) -> bool:
+	return state.built(Kind.EXOSCOPE) and Rect2(site_position(Kind.EXOSCOPE)-Vector2(28,42),Vector2(56,54)).has_point(point)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_visible_in_tree(): return
+	if passage.world != Passage.World.GENEZI:
+		var interact: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E
+		if event is InputEventJoypadButton:
+			interact = event.pressed and event.button_index==JOY_BUTTON_A
+		if focused and interact:
+			passage.interact(effects.muted)
+		get_viewport().set_input_as_handled()
+		return
 	var index := -1
 	var confirm: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ENTER
 	if event is InputEventJoypadButton:
 		confirm = event.pressed and event.button_index==JOY_BUTTON_A
 	var click: bool = event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT
-	var pointer := board_pointer()
+	var pointer := board_pointer(make_input_local(event).position) if event is InputEventMouse else board_pointer()
 	var start: bool = event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_START
 	var back := event.is_action_pressed("ui_cancel")
 	var in_plan := planning and journal.phase==Journal.Phase.ACTIVE
-	if paused or start or (back and not in_plan) or (click and PAUSE_ICON.has_point(pointer)):
+	if paused or start or (back and not in_plan) or (click and cycle_title_time<0 and PAUSE_ICON.has_point(pointer)):
 		if log_open:
 			log_input(event,back or start or confirm,click,pointer)
 		elif not paused or start or back:
 			paused = not paused
-			if paused: bito.stop()
+			if paused:
+				bito.stop()
+				effects.stop()
+			effects.click()
 			pause_choice = 0
 		else:
 			pause_input(event,confirm,click,pointer)
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
+	if cycle_title_time>=0:
+		get_viewport().set_input_as_handled()
+		return
 	if journal.phase!=Journal.Phase.ACTIVE:
 		if (click and VOICE.has_point(pointer)) or (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_V):
+			effects.click()
 			bito.audible = not bito.audible
 			bito.stop()
-		elif (confirm or (click and NEXT_DAY.has_point(pointer))) and bito.confirm():
-			journal.confirm(state)
-			if journal.phase==Journal.Phase.MORNING: bito.begin(journal.dialogue(state))
-			reward_until = 0.0
+		elif confirm or (click and NEXT_CYCLE.has_point(pointer)):
+			effects.click()
+			if bito.confirm():
+				if journal.phase in [Journal.Phase.MORNING,Journal.Phase.EVENING]: reward_until = 0.0
+				if journal.phase==Journal.Phase.EVENING:
+					cycle_title_time = 0.0
+				else:
+					journal.confirm(state)
+					if journal.phase==Journal.Phase.ACTIVE and state.elapsed_seconds==Journal.FIRST_DUSK and not dusk_seen:
+						show_dusk()
 		get_viewport().set_input_as_handled()
 		queue_redraw()
 		return
-	if planning and not population_input(event):
+	var toggle: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_TAB) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y)
+	if toggle:
+		effects.click()
+		planning = not planning
 		selected = -1
-		plan_input(event,confirm)
+		removing = false
+		swarm.point_at(Vector2.ZERO)
+		if planning:
+			blueprint = Kind.CORE
+			for kind in [Kind.WORKSHOP,Kind.ROUTER,Kind.ARCHIVE]:
+				if not state.built(kind) and (kind==Kind.WORKSHOP or not state.pending(kind)):
+					blueprint = kind
+					break
+		get_viewport().set_input_as_handled()
+		queue_redraw()
+		return
+	if planning and not (event is InputEventKey and event.keycode in KEYS):
+		selected = -1
+		plan_input(event,confirm,pointer)
 		prune_fusions(state.available)
 		get_viewport().set_input_as_handled()
 		queue_redraw()
@@ -179,10 +294,16 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		var point := pointer
 		selected = -1
-		if point.y>43 and point.y<249 and not tool_bounds().has_point(point):
+		if point.y>43 and point.y<249:
 			swarm.point_at(point)
 			if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-				swarm.tap(point)
+				if over_scope(point):
+					lens_flash_until = time+.35
+					effects.stop()
+					effects.click()
+					swarm.point_at(Vector2.ZERO)
+					passage.depart(site_position(Kind.EXOSCOPE)-Vector2(0,25),effects.muted)
+				elif swarm.tap(point): effects.cue(effects.jump)
 		for i in actions():
 			if area(i).has_point(point):
 				selected = i
@@ -204,35 +325,36 @@ func _unhandled_input(event: InputEvent) -> void:
 	else:
 		return
 	if index >= 0 and state.can(index):
-		if index == A.BUILD:
-			planning = true
-			blueprint = Kind.WORKSHOP
-			for kind in [Kind.WORKSHOP,Kind.BEACON,Kind.ARCHIVE]:
-				if not state.built(kind) and not state.pending(kind):
-					blueprint = kind
-					break
-			removing = false
-			swarm.point_at(Vector2.ZERO)
-			select_free()
-		else:
-			removing = false
-			if index in [A.G1,A.G2]: begin_fusion(index,state.available)
-			state.act(index)
-			check_goal()
-			swarm.expanded = state.powered
+		effects.click()
+		removing = false
+		if (index==A.G1 and not state.formed_g1) or (index==A.G2 and not state.available[2]):
+			arrival_at = time+IMPACT+SETTLE
+			reward_until = 0.0
+		if index in [A.G1,A.G2]: begin_fusion(index,state.available)
+		state.act(index)
+		if index==A.BIRTH: effects.born(0)
+		check_goal()
+		swarm.expanded = state.powered
 		swarm.sync(state.available[0])
 		selected = -1
 	prune_fusions(state.available)
 	get_viewport().set_input_as_handled()
 	queue_redraw()
 
-func caption(s: String, x: int, y: int, tint: Color, size := 1) -> void:
-	var stride := 6*size+1
+func caption(s: String, x: int, y: int, tint: Color, size := 1, spacing := 1) -> void:
+	var stride := 6*size+spacing
 	x -= floori(s.length()*stride*.5)
 	for c in s:
 		var idx := LETTERS.find(c)
+		if c=="¡":
+			box(x+2*size,y+size,size,size,tint)
+			box(x+2*size,y+3*size,size,5*size,tint)
 		if c==":":
 			for dy in [3,6]: box(x+2*size,y+dy*size,size,size,tint)
+		if c=="%":
+			box(x,y+size,2*size,2*size,tint)
+			box(x+4*size,y+6*size,2*size,2*size,tint)
+			for i in 6: box(x+i*size,y+(7-i)*size,size,size,tint)
 		if c=="+":
 			box(x,y+4*size,5*size,size,tint)
 			box(x+2*size,y+2*size,size,5*size,tint)
@@ -240,86 +362,116 @@ func caption(s: String, x: int, y: int, tint: Color, size := 1) -> void:
 			draw_texture_rect_region(FONT,Rect2(x,y,6*size,10*size),Rect2(idx*6,0,6,10),tint)
 		x += stride
 
-func growing_colony() -> bool:
-	return state.available[0] in [1,2] and not state.can(A.BUILD) and not state.available[2]
-
 func suggested() -> int:
-	if growing_colony(): return A.BIRTH if state.can(A.BIRTH) else -1
+	if not state.formed_g1 and state.can(A.G1): return A.G1
+	if not state.formed_g1: return A.BIRTH if state.can(A.BIRTH) else -1
 	if needs_collector(): return A.BIRTH if state.can(A.BIRTH) else -1
-	if state.available[1]:
-		for kind in [Kind.WORKSHOP,Kind.BEACON,Kind.ARCHIVE]:
-			if not state.built(kind) and not state.pending(kind): return A.BUILD
 	if state.can(A.G2) and state.built(Kind.ARCHIVE) and state.fragment: return A.G2
-	var collecting := (state.powered and not state.fragment) or (state.built(Kind.ARCHIVE) and state.samples<Colony.SAMPLES)
+	var collecting := (state.powered and not state.fragment) or (researching())
 	if state.can(A.G1) and not swarm.carrier() and (not collecting or state.available[0]>2): return A.G1
 	if state.can(A.BIRTH): return A.BIRTH
 	return -1
 
+func researching() -> bool:
+	return state.built(Kind.ARCHIVE) and (not state.g2_unlocked or state.samples<Colony.SAMPLES)
+
 func needs_collector() -> bool:
-	return not state.available[0] and (state.powered and not state.fragment or state.built(Kind.ARCHIVE) and state.samples<Colony.SAMPLES)
+	return not state.available[0] and (state.powered and not state.fragment or researching())
 
 func guidance() -> String:
+	if arrival_at>=0 and state.available[2]: return "BITO, ABRE EL CUADERNO. YA VIENE."
+	if arrival_at>=0: return "¡CREADOR! ¿POR QUÉ VOY TAN RÁPIDO?"
 	if state.total_orbs<Colony.FIRST_DELIVERIES:
 		var progress := "ENTREGAS  %d DE %d     " % [state.total_orbs,Colony.FIRST_DELIVERIES]
 		var walker := swarm.bodies[0]
-		if state.total_orbs>0 and time-last_delivery<1.3: return progress+"ANOTÉ 4 B CUANDO EL G0 DESCARGÓ EL ORBE."
-		if walker.task==Walkers.Task.UNLOAD: return progress+"AL DESCARGAR EN SU PUERTO, EL G0 APORTA 4 B."
-		if walker.task==Walkers.Task.CARRY: return progress+"EL G0 VUELVE CON EL ORBE ÁMBAR."
-		if walker.target: return progress+"ES UN ORBE. EL G0 VA A BUSCARLO."
-		return progress+"EL G0 ESPERA A QUE LA LUZ ÁMBAR CRUCE LA CÚPULA."
-	if growing_colony():
-		if state.available[0]==1: return "HASTA AHORA HA IDO SOLO. POR 10 B PUEDE CREAR OTRO G0."
-		return "SI LOS FUSIONA, ¿QUIÉN TRAERÁ LOS ORBES? PUEDE CREAR UN TERCERO."
+		if state.total_orbs>0 and time-last_delivery<1.3: return progress+"DESCARGUÉ LOS DATOS DEL CRISTAL. EL NÚCLEO RECIBIÓ 4 B."
+		if walker.task==Walkers.Task.UNLOAD: return progress+"AL DESCARGAR EN MI PUERTO APORTO 4 B."
+		if walker.task==Walkers.Task.CARRY: return progress+"YA VUELVO CON EL CRISTAL ÁMBAR."
+		if walker.target: return progress+"¡UN CRISTAL DE DATOS! VOY A BUSCARLO."
+		return progress+"ESPERO A QUE EL CRISTAL CRUCE LA CÚPULA."
+	if not state.formed_g1:
+		if state.available[0]==1: return "CREE OTRO G0 POR 10 B. DESPUÉS PODRÁ FUSIONAR LOS DOS G0 PARA QUE NAZCA UN G1."
+		if state.available[0]==2: return "FUSIONE MIS DOS G0 EN UN G1. SI CREA UN TERCERO, SEGUIRÉ RECOGIENDO CRISTALES."
+		return "FUSIONE DOS G0. EL G1 PODRÁ INSTALAR EL COMPILADOR."
 	if state.received_at: return "RECUERDO RECUPERADO. ALGUIEN NOS LLAMABA DESDE EL OTRO LADO."
 	if not state.built(Kind.WORKSHOP):
 		if state.pending(Kind.WORKSHOP):
-			return "COMPILADOR EN PROCESO. CONSERVA UN G0 PARA RECOGER EL FRAGMENTO." if state.available[0] else "COMPILADOR EN PROCESO. CREA UN G0 PARA TRAER EL FRAGMENTO VIOLETA."
-		if not state.available[1]: return "DOS G0 PUEDEN FUSIONARSE EN UN G1. ÉL SABE PROGRAMAR NODOS."
-		return "CON UN COMPILADOR, EL G1 PODRÁ CREAR LA BALIZA Y EL ARCHIVO."
+			if state.jobs[Kind.WORKSHOP].has("helper"): return "DOS G1 CONSTRUYEN EL COMPILADOR. CONSERVA UN G0 PARA TRAER EL FRAGMENTO."
+			if state.available[1]: return "PULSA TAB Y ASIGNA OTRO G1 AL COMPILADOR PARA CONSTRUIR AL DOBLE DE VELOCIDAD."
+			return "FORMA OTRO G1 Y ASÍGNALO AL COMPILADOR CON TAB PARA ACELERAR LA OBRA."
+		if not state.available[1]: return "FUSIONE DOS G0. EL NUEVO G1 PODRÁ CONSTRUIR."
+		return "SIGO AQUÍ, CREADOR. PULSE TAB PARA INSTALAR EL COMPILADOR."
+	if researching() and not state.g2_unlocked:
+		var task := "CONSERVA UN G0" if state.available[0] else "CREA UN G0"
+		return "INVESTIGACIÓN   %d DE %d PI. %s. CADA CRISTAL APORTA %d PI." % [state.research,Colony.G2_RESEARCH,task,state.research_points()]
 	if needs_collector(): return "CREA UN G0 PARA RECOGER EL FRAGMENTO." if not state.fragment and state.powered else "CREA UN G0 PARA ENTREGAR MUESTRAS AL ARCHIVO."
 	if not state.fragment:
 		if swarm.carrier(): return "EL G0 TRAE EL FRAGMENTO. ESPERA A QUE DESCARGUE ANTES DE FUSIONARLO."
 		if state.powered: return "EL G1 AMPLÍA LA CÚPULA. UN G0 RECOGERÁ EL FRAGMENTO VIOLETA."
-		if not state.pending(Kind.BEACON):
-			return "INSTALA LA BALIZA PARA ALCANZAR EL FRAGMENTO." if state.available[1] else "FORMA UN G1 PARA INSTALAR LA BALIZA."
+		if not state.pending(Kind.ROUTER):
+			return "INSTALA EL ROUTER PARA ALCANZAR EL FRAGMENTO." if state.available[1] else "FORMA UN G1 PARA INSTALAR EL ROUTER."
 	if not state.jobs.is_empty():
 		var job: Dictionary = state.jobs.values().front()
-		return "%s EN PROCESO   %d S. CADA ORBE AHORRA UN SEGUNDO." % [Colony.NAMES[job.kind],job.left]
+		return "%s EN CONSTRUCCIÓN." % Colony.NAMES[job.kind]
 	if not state.built(Kind.ARCHIVE):
 		if state.available[1]: return "INSTALA EL ARCHIVO PARA ANALIZAR EL FRAGMENTO."
-		return "UN G1 MANTIENE LA BALIZA. FORMA OTRO PARA INSTALAR EL ARCHIVO." if state.powered else "FORMA UN G1 PARA INSTALAR EL ARCHIVO."
+		return "UN G1 MANTIENE EL ROUTER. FORMA OTRO PARA INSTALAR EL ARCHIVO." if state.powered else "FORMA UN G1 PARA INSTALAR EL ARCHIVO."
 	if state.samples<Colony.SAMPLES: return "CALIBRA EL ARCHIVO CON ENTREGAS DE G0. MUESTRAS   %d DE 3" % state.samples
+	if not state.g2_unlocked: return "INVESTIGACIÓN COMPLETA. BITO TIENE ALGO QUE CONTAR."
 	if not state.available[2]: return "FORMA UN G2 PARA INTERPRETAR EL FRAGMENTO. G1 LIBRES   %d DE 4" % mini(4,state.available[1])
-	return "ARCHIVO LISTO. SEÑAL EN %d S" % (Colony.SIGNAL_PERIOD-state.cycle%Colony.SIGNAL_PERIOD)
+	return "ARCHIVO LISTO. SEÑAL EN %d S" % (Colony.SIGNAL_PERIOD-state.elapsed_seconds%Colony.SIGNAL_PERIOD)
+
+func draw_cycle_title() -> void:
+	box(0,0,640,360,Color("030610"))
+	var opacity := smoothstep(TITLE_FADE,.85,cycle_title_time)*(1.0-smoothstep(1.85,2.28,cycle_title_time))
+	var number := "%02d" % journal.number()
+	caption("CICLO",320,131,Color(MINT,opacity),2,5)
+	caption(number,320,161,Color(IVORY,opacity),5,3)
+	var span := roundi(52*opacity)
+	for side in [-1,1]:
+		var x: int = 320+side*(27+number.length()*16)
+		box(x-span if side<0 else x,184,span,1,Color(STEEL,opacity))
+		bevel(Vector2(x,184),3,3,2,Color(FIRE,opacity))
 
 func _draw() -> void:
+	if cycle_title_time>=TITLE_FADE or (cycle_title_time>=0 and journal.phase==Journal.Phase.MORNING):
+		draw_cycle_title()
+		if paused: draw_pause()
+		return
+	begin_rest_frame(journal.phase==Journal.Phase.EVENING,journal.phase==Journal.Phase.MORNING)
 	terrain()
 	support()
 	network(state)
 	for w in swarm.bodies: draw_port(w)
-	if planning and journal.phase==Journal.Phase.ACTIVE: draw_lots()
-	elif journal.phase==Journal.Phase.ACTIVE:
+	if journal.phase==Journal.Phase.ACTIVE and not planning:
 		var label := "SOPORTE AMPLIADO" if state.powered else "LÍMITE DE SOPORTE VITAL"
-		var crowded := state.buildings.has(5) or state.buildings.has(6) or state.jobs.has(5) or state.jobs.has(6)
-		var x := 92 if crowded else 320
+		var x := 262 if state.built(Kind.EXOSCOPE) or state.pending(Kind.EXOSCOPE) else 320
+		if state.built(Kind.ARCHIVE) or state.pending(Kind.ARCHIVE): x = 92
 		bevel(Vector2(x,235),88,8,4,NIGHT)
 		caption(label,x,230,FIRE if swarm.edge_flash>0 else GLOW)
 	layer_at(CORE.y,reactor.bind(state.received_at>0))
-	for site in state.buildings:
+	for site in Colony.SITES:
+		if not state.built(site): continue
 		var p := site_position(site)
-		layer_at(p.y,station.bind(p,state.buildings[site]))
+		layer_at(p.y,station.bind(p,site))
 	construction(state,fraction,starts)
 	residents(state.available)
 	if state.powered:
-		var beacon := site_position(state.buildings.find_key(Kind.BEACON))
-		var operator_pos := beacon+Vector2(-24*signf(beacon.x-CORE.x),-15+sin(time*5)*2)
-		layer_at(beacon.y,organism.bind(operator_pos,1,time*7,true))
+		var router := site_position(Kind.ROUTER)
+		var operator_pos := router+Vector2(-24*signf(router.x-CORE.x),-15+sin(time*5)*2)
+		if travelling: queue_traveller(operator_pos,1,true)
+		else: layer_at(router.y,organism.bind(operator_pos,1,time*7,true))
 	queue_swarm()
 	paint_layers()
-	draw_fusions()
+	if travelling: draw_sleep_lights()
+	else: draw_fusions()
 	if journal.phase!=Journal.Phase.ACTIVE:
 		draw_journal()
-		draw_pause()
+		if cycle_title_time>=0:
+			box(0,0,640,360,Color("030610",smoothstep(0,TITLE_FADE,cycle_title_time)))
+		elif journal.phase==Journal.Phase.MORNING and rest_time<TITLE_FADE:
+			box(0,0,640,360,Color("030610",1.0-smoothstep(0,TITLE_FADE,rest_time)))
+		if paused or cycle_title_time<0: draw_pause()
 		return
 	box(0,0,640,43,Color(NIGHT,.88))
 	box(0,42,640,1,EDGE)
@@ -340,26 +492,33 @@ func _draw() -> void:
 		draw_plan()
 	else:
 		caption(guidance(),320,258,IVORY)
-		draw_tools()
-	draw_population()
-	var left := Journal.STEPS-state.cycle%Journal.STEPS
+		if state.formed_g1: caption("TAB   MEJORAS",320,338,STEEL)
+		draw_population()
+		if not paused and passage.world==Passage.World.GENEZI and over_scope(board_pointer()):
+			var lens := site_position(Kind.EXOSCOPE)-Vector2(0,25)
+			var label := lens+Vector2(74,0)
+			draw_line(lens+Vector2(18,0),label,GLOW)
+			bevel(label,47,10,3,GLOW)
+			bevel(label,46,9,3,DEEP)
+			caption("EXOSCOPIO",label.x,label.y-5,IVORY)
+	var left := Journal.SECONDS_PER_CYCLE-state.elapsed_seconds%Journal.SECONDS_PER_CYCLE
 	box(495,43,145,21,NIGHT)
-	caption("DÍA %d    %d:%02d" % [journal.number(),floori(left/60.0),left%60],567,48,FIRE if left<=5 else IVORY)
-	box(495,62,145*(left-fraction)/Journal.STEPS,2,FIRE if left<=5 else GLOW)
-	if time<reward_until:
+	caption("CICLO %02d  %d:%02d" % [journal.number(),floori(left/60.0),left%60],567,48,FIRE if left<=5 else IVORY)
+	box(495,62,145*(left-fraction)/Journal.SECONDS_PER_CYCLE,2,FIRE if left<=5 else GLOW)
+	if time<reward_until and not planning:
 		bevel(Vector2(320,61),156,18,5,GLOW)
 		bevel(Vector2(320,61),154,16,4,NIGHT)
-		var message: String = ["HA VUELTO CINCO VECES","COMPILADOR ACTIVO","NUEVO MÓDULO","FRAGMENTO A SALVO","ARCHIVO LISTO","OÍMOS UNA VOZ","TRES ENTREGAS"][journal.goal]
+		var message: String = ["CINCO CRISTALES","COMPILADOR ACTIVO","NUEVO MÓDULO","FRAGMENTO A SALVO","ARCHIVO LISTO","OÍMOS UNA VOZ","TRES ENTREGAS"][journal.goal]
 		caption(message,272,56,GLOW)
 		caption("+"+Colony.format_bytes(journal.reward),414,51,IVORY,2)
 	draw_pause()
 
 const PAUSE_ICON := Rect2(604,326,36,34)
 
-enum Pause { RESUME, MUSIC, LOG, CRT, TITLE }
+enum Pause { RESUME, MUSIC, LOG, EFFECTS, CRT, TITLE }
 
 func pause_rect(i: int) -> Rect2:
-	return Rect2(220,89+42*i,200,32)
+	return Rect2(220,84+37*i,200,32)
 
 func pause_input(event: InputEvent, confirm: bool, click: bool, pointer: Vector2) -> void:
 	if event.is_action_pressed("ui_up"):
@@ -372,9 +531,11 @@ func pause_input(event: InputEvent, confirm: bool, click: bool, pointer: Vector2
 				pause_choice = i
 				confirm = click
 	if not confirm: return
+	if pause_choice not in [Pause.EFFECTS,Pause.TITLE]: effects.click()
 	match pause_choice:
 		Pause.RESUME: paused = false
 		Pause.MUSIC: music.toggle()
+		Pause.EFFECTS: effects.toggle()
 		Pause.LOG:
 			log_open = true
 			log_offset = 0
@@ -383,6 +544,7 @@ func pause_input(event: InputEvent, confirm: bool, click: bool, pointer: Vector2
 			paused = false
 			selected = -1
 			leave.emit()
+			effects.click()
 
 func draw_pause() -> void:
 	if not paused:
@@ -396,13 +558,14 @@ func draw_pause() -> void:
 	bevel(Vector2(320,175),124,140,10,STEEL)
 	bevel(Vector2(320,175),123,139,10,NIGHT)
 	caption("PAUSA",320,54,IVORY,2)
-	var labels := ["CONTINUAR","ACTIVAR MÚSICA" if music.muted else "SILENCIAR MÚSICA","REGISTRO DE DÍAS",
+	var labels := ["CONTINUAR","ACTIVAR MÚSICA" if music.muted else "SILENCIAR MÚSICA","REGISTRO DE CICLOS",
+		"ACTIVAR EFECTOS" if effects.muted else "SILENCIAR EFECTOS",
 		"DESACTIVAR CRT" if crt.visible else "ACTIVAR CRT","VOLVER A PORTADA"]
 	for i in range(labels.size()):
 		page_button(pause_rect(i),labels[i],i==pause_choice)
 
 const VOICE := Rect2(455,310,134,34)
-const NEXT_DAY := Rect2(220,311,200,32)
+const NEXT_CYCLE := Rect2(220,311,200,32)
 const LOG_ROWS := 3
 const LOG_UP := Rect2(50,294,135,32)
 const LOG_DOWN := Rect2(455,294,135,32)
@@ -410,8 +573,10 @@ const LOG_BACK := Rect2(225,294,190,32)
 
 func log_input(event: InputEvent, close: bool, click: bool, pointer: Vector2) -> void:
 	if close or (click and LOG_BACK.has_point(pointer)):
+		effects.click()
 		log_open = false
 		return
+	var previous := log_offset
 	var wheel := 0
 	if event is InputEventMouseButton and event.pressed:
 		wheel = event.button_index
@@ -419,6 +584,7 @@ func log_input(event: InputEvent, close: bool, click: bool, pointer: Vector2) ->
 		log_offset = maxi(0,log_offset-1)
 	elif event.is_action_pressed("ui_down") or wheel==MOUSE_BUTTON_WHEEL_DOWN or (click and LOG_DOWN.has_point(pointer)):
 		if log_offset+LOG_ROWS<journal.entries.size(): log_offset += 1
+	if previous!=log_offset and wheel not in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]: effects.click()
 
 func log_line(label: String, x: int, y: int, tint: Color) -> void:
 	caption(label,x+floori(label.length()*3.5),y,tint)
@@ -427,19 +593,19 @@ func draw_log() -> void:
 	var count := journal.entries.size()
 	bevel(Vector2(320,180),300,162,10,STEEL)
 	bevel(Vector2(320,180),299,161,10,NIGHT)
-	caption("REGISTRO DE DÍAS",157,32,IVORY,2)
+	caption("REGISTRO DE CICLOS",172,32,IVORY,2)
 	if count==0:
-		caption("BITO AÑADIRÁ EL PRIMER INFORME AL CERRAR EL DÍA.",320,173,MINT)
+		caption("BITO AÑADIRÁ EL PRIMER INFORME AL CERRAR EL CICLO.",320,173,MINT)
 	else:
 		caption("MÁS RECIENTE PRIMERO",512,37,MINT)
 	for row in range(mini(LOG_ROWS,count-log_offset)):
-		var day := count-log_offset-row
-		var entry: Dictionary = journal.entries[day-1]
+		var cycle_number := count-1-log_offset-row
+		var entry: Dictionary = journal.entries[cycle_number]
 		var y := 64+74*row
 		var tint := GLOW if entry.done else FIRE
 		box(43,y,554,1,EDGE)
 		box(43,y+9,3,55,tint)
-		log_line("DÍA %02d" % day,56,y+9,tint)
+		log_line("CICLO %02d" % cycle_number,56,y+9,tint)
 		log_line(entry.title,133,y+9,IVORY)
 		var result := "COMPLETADO  +"+Colony.format_bytes(entry.reward) if entry.done else "PENDIENTE"
 		caption(result,531,y+9,tint)
@@ -460,66 +626,59 @@ func page_button(rect: Rect2, label: String, primary := false) -> void:
 
 func draw_journal() -> void:
 	var evening := journal.phase==Journal.Phase.EVENING
-	var day := journal.entries.size() if evening else journal.number()
+	var cycle_number := journal.number()-1 if evening else journal.number()
 	draw_polygon(PackedVector2Array([Vector2(0,180),Vector2(640,180),Vector2(640,360),Vector2(0,360)]),
 		PackedColorArray([Color(NIGHT,0),Color(NIGHT,0),NIGHT,NIGHT]))
 	box(0,221,640,139,Color(NIGHT,.80))
 	box(0,0,640,45,Color(NIGHT,.78))
-	log_line("BITO    "+("AL CERRAR MI CUADERNO" if evening else "AL DESPERTAR"),36,18,MINT)
-	caption("HERTZ %02d" % day,567,18,FIRE)
-	draw_bito()
+	var heading := "BITÁCORA" if evening else "AL DESPERTAR"
+	if journal.phase==Journal.Phase.DUSK: heading = "QUEDAN %d SEGUNDOS" % (Journal.SECONDS_PER_CYCLE-state.elapsed_seconds)
+	if journal.phase==Journal.Phase.LESSON: heading = "EL PRIMER G1"
+	if journal.phase in [Journal.Phase.ARRIVAL,Journal.Phase.WELCOME]: heading = "BIENVENIDA"
+	if journal.phase==Journal.Phase.DISCOVERY: heading = "EL PRIMER G2"
+	if bito.reader:
+		log_line("G2    INTÉRPRETE",36,18,MINT)
+	else:
+		log_line("G1    INGENIERO" if bito.engineer else "BITO    "+heading,36,18,FIRE if bito.engineer else MINT)
+	var label := "FIN DEL CICLO" if evening else "INICIO DEL CICLO" if journal.phase==Journal.Phase.MORNING else "CICLO"
+	caption("%s %02d" % [label,cycle_number],548,18,FIRE)
+	if bito.reader: organism(Vector2(84,284),2,bito.elapsed,false,false,4.0)
+	elif bito.engineer: engineer_portrait.draw(self,bito)
+	else: portrait.draw(self,bito)
 	var remaining := bito.letters
 	for i in bito.lines.size():
 		var line: String = bito.lines[i]
-		var size := 2 if line.length()<=39 else 1
+		var size := 2 if line.length()<=37 else 1
 		var visible_part := line.left(maxi(0,remaining))
-		caption(visible_part,110+floori(visible_part.length()*(6*size+1)*.5),230+i*26,IVORY if i==0 else FIRE,size)
+		caption(visible_part,171+visible_part.length()*3*size,230+i*26,IVORY if i==0 else FIRE,size,0)
 		remaining -= line.length()+1
 	var button := "MOSTRAR TODO"
 	if bito.complete:
 		button = "SEGUIR"
 		if bito.last:
 			var detail: String
-			if evening:
+			if journal.phase==Journal.Phase.DUSK:
+				detail = "EL RELOJ SE DETENDRÁ MIENTRAS LEE LA BITÁCORA"
+			elif journal.phase==Journal.Phase.ARRIVAL:
+				detail = "EN EL ARCHIVO, CADA CRISTAL DARÁ UN PUNTO DE INVESTIGACIÓN"
+			elif journal.phase==Journal.Phase.DISCOVERY:
+				detail = "INVESTIGACIÓN COMPLETA. FUSIONE CUATRO G1 LIBRES PARA FORMAR UN G2"
+			elif journal.phase==Journal.Phase.WELCOME:
+				detail = ""
+			elif journal.phase==Journal.Phase.LESSON:
+				detail = "CREE OTRO G0 Y FUSIONE LA PAREJA PARA FORMAR UN G1"
+			elif evening:
 				var entry: Dictionary = journal.entries.back()
 				var result := "+"+Colony.format_bytes(entry.reward) if entry.done else "PENDIENTE"
 				detail = (entry.title if entry.note else entry.works)+"     "+result
 			else:
 				detail = journal.hint(state)+"     +"+Colony.format_bytes(Journal.REWARD)
-			caption(detail,360,288,MINT)
-			button = "CONTINUAR" if evening else "OBSERVAR" if day==1 else "COMENZAR"
-	page_button(NEXT_DAY,button,true)
+			caption(detail,394,288,MINT,1,0)
+			button = "CONTINUAR"
+			if evening: button = "DESPERTAR"
+			elif journal.phase==Journal.Phase.MORNING: button = "OBSERVAR" if cycle_number==0 else "COMENZAR"
+	page_button(NEXT_CYCLE,button,true)
 	caption("V   VOZ ACTIVA" if bito.audible else "V   SIN VOZ",522,322,MINT)
-
-func draw_bito() -> void:
-	var t := bito.elapsed
-	var curious := bito.gesture==Bito.Gesture.WONDER
-	var eager := bito.gesture==Bito.Gesture.EAGER
-	var soft := bito.gesture==Bito.Gesture.SOFT
-	var talking := t-bito.syllable<.085
-	var bounce := roundf(3*absf(sin(t*6))) if eager and not bito.complete else 0.0
-	var tilt := -.13 if curious else .12 if soft else 0.0
-	draw_set_transform(Vector2(57,285-3*bounce),tilt,Vector2(3,3))
-	var phase := t*3
-	hatchling(phase,0,0,0,false)
-	var head := Vector2(1,-5+roundf(sin(phase)))
-	var eye_y := head.y+(-1 if curious else 1 if soft else 0)
-	bevel(head+Vector2(2,0),7,5,3,Color("092238"))
-	for x in [0,6]:
-		var blink := fmod(t,3.2)<.11 or soft
-		var h := 1 if blink else 5 if curious else 3
-		box(head.x+x-1,eye_y-h+1,2,h,IVORY)
-		if eager: box(head.x+x-2,eye_y-4,3,1,FIRE)
-	box(head.x+1,head.y+2,4 if talking else 3,2 if talking else 1,FIRE if talking else GLOW)
-	# Levanta el lápiz al preguntar y vuelve a la página al tomar notas.
-	box(2,4,13,10,COPPER)
-	box(4,4,11,9,IVORY)
-	for y in [6,8,10]: box(6,y,6,1,STEEL)
-	var tip := Vector2(14,5) if curious or eager else Vector2(8+roundf(sin(t*8)*3),9)
-	var end := tip+Vector2(2,-13) if curious or eager else tip+Vector2(7,-8)
-	draw_line(tip,end,FIRE,2)
-	box(end.x-1,end.y-1,2,2,COPPER)
-	draw_set_transform(Vector2.ZERO)
 
 func action_frame(i: int) -> Color:
 	var rect := slot(i)
@@ -539,162 +698,154 @@ func draw_population() -> void:
 	var titles := ["CREAR G0","FORMAR G1","FORMAR G2"]
 	var costs := [Colony.format_bytes(Colony.BIRTH_COST),"2 G0","4 G1 LIBRES"]
 	if state.total_orbs<Colony.FIRST_DELIVERIES:
-		costs[0] = "%d DE %d ORBES" % [state.total_orbs,Colony.FIRST_DELIVERIES]
-	for i in range(3):
+		costs[0] = "%d DE %d" % [state.total_orbs,Colony.FIRST_DELIVERIES]
+	for i in population_slots():
 		var p := slot(i).get_center()
 		var tint := action_frame(i)
 		organism(p+Vector2(-42,0),i,time*1.6)
 		caption(titles[i],p.x+21,p.y-14,tint)
 		caption(costs[i],p.x+21,p.y+4,MINT if state.can(i) else STEEL)
+	if not state.formed_g1: return
 	for x in [43,597]:
 		box(x-26,302,52,1,EDGE)
 	caption("GENEZI",43,286,MINT)
 	caption("FUSIÓN",597,286,MINT)
 
-func tool_bounds() -> Rect2:
-	if planning: return PANEL
-	return Rect2(0,43,122,81)
+const TREE := [Vector2(182,199),Vector2(305,139),Vector2(305,259),Vector2(64,139),Vector2(64,259)]
+const BUY := Rect2(390,246,224,32)
+const REMOVE := Rect2(390,285,224,26)
 
-func draw_tools() -> void:
-	var end := tool_bounds().end.y
-	box(0,43,122,end-43,Color(NIGHT,.93))
-	box(121,43,1,end-43,EDGE)
-	caption("MÓDULOS",61,53,FIRE)
-	var p := slot(A.BUILD).get_center()
-	var tint := action_frame(A.BUILD)
-	caption("ABRIR RED",p.x,p.y-13,tint)
-	caption("VER NODOS" if state.can(A.BUILD) else "REQUIERE G1",p.x,p.y+4,MINT if state.can(A.BUILD) else STEEL)
+func card(kind: int) -> Rect2:
+	return Rect2(TREE[kind]-Vector2(51,53),Vector2(102,106))
 
-func occupied() -> bool:
-	return state.buildings.has(lot) or state.jobs.has(lot)
-
-func select_free() -> void:
-	for i in range(Colony.LOTS.size()):
-		if not occupied(): return
-		lot = (lot+1)%Colony.LOTS.size()
-
-func card(i: int) -> Rect2:
-	return Rect2(5,198,112,46) if i==3 else Rect2(9 if i==0 else 17,70+i*39,108 if i==0 else 100,35)
-
-func lot_at(point: Vector2) -> int:
-	for i in range(Colony.LOTS.size()):
-		if Walkers.distance_on_ground(point-site_position(i))<=35: return i
-	for i in state.buildings:
-		if Rect2(site_position(i)-Vector2(19,33),Vector2(38,33)).has_point(point): return i
-	return -1
-
-func plan_input(event: InputEvent, confirm: bool) -> void:
+func plan_input(event: InputEvent, confirm: bool, p: Vector2) -> void:
 	var click: bool = event is InputEventMouseButton and event.pressed
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_4:
-		planning = false
-		removing = false
-		return
 	if event.is_action_pressed("ui_cancel") or (click and event.button_index==MOUSE_BUTTON_RIGHT):
+		effects.click()
 		if removing: removing = false
 		else: planning = false
 		return
+	var discard: bool = (event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_X) or (event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_X)
+	var choice := blueprint
 	if click and event.button_index==MOUSE_BUTTON_LEFT:
-		var p := board_pointer()
-		if CLOSE.has_point(p):
-			planning = false
-			removing = false
-			return
-		var hit := -1 if PANEL.has_point(p) else lot_at(p)
-		if hit>=0:
-			lot = hit
-			removing = false
-			return
-		for i in range(3):
-			if card(i).has_point(p):
-				blueprint = i
-				removing = false
-				select_free()
-				return
-		confirm = card(3).has_point(p)
-	elif event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
-		blueprint = posmod(blueprint+(1 if event.is_action_pressed("ui_down") else -1),3)
+		for kind in TREE.size():
+			if card(kind).has_point(p): choice = kind
+		confirm = BUY.has_point(p)
+		discard = REMOVE.has_point(p)
+	elif event.is_action_pressed("ui_left"):
+		choice = Kind.CORE if blueprint in [Kind.CORE,Kind.WORKSHOP,Kind.EXOSCOPE] else Kind.WORKSHOP
+	elif event.is_action_pressed("ui_right"):
+		if blueprint in [Kind.CORE,Kind.EXOSCOPE]: choice = Kind.WORKSHOP
+		elif blueprint==Kind.WORKSHOP: choice = Kind.ROUTER
+	elif event.is_action_pressed("ui_up"): choice = Kind.CORE if blueprint==Kind.EXOSCOPE else Kind.ROUTER
+	elif event.is_action_pressed("ui_down"): choice = Kind.EXOSCOPE if blueprint in [Kind.CORE,Kind.EXOSCOPE] else Kind.ARCHIVE
+	if choice!=blueprint:
+		effects.click()
+		blueprint = choice
 		removing = false
-		select_free()
-	elif event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
-		lot = posmod(lot+(1 if event.is_action_pressed("ui_right") else -1),Colony.LOTS.size())
-		removing = false
-	if not confirm: return
-	if occupied():
-		if state.supports_branches(lot): return
-		if not removing:
-			removing = true
-			return
-		state.remove(lot)
+	if discard and state.can_remove(blueprint):
+		effects.click()
+		removing = not removing
+	elif confirm and removing:
+		state.remove(blueprint)
+		effects.cue(effects.install)
 		swarm.expanded = state.powered
-		starts.erase(lot)
+		starts.erase(blueprint)
 		removing = false
-	elif state.build(lot,blueprint):
-		starts[lot] = {"time":time,"origin":refiner_position(mini(7,state.available[1]))}
-		planning = false
-
-func draw_lots() -> void:
-	var kind: int = state.buildings.get(lot,blueprint)
-	if state.jobs.has(lot): kind = state.jobs[lot].kind
-	var center := site_position(lot)
-	for i in range(Colony.LOTS.size()):
-		var p := site_position(i)
-		var taken := state.buildings.has(i) or state.jobs.has(i)
-		var near: bool = state.duration(i,kind)<Colony.DURATION[kind]
-		var tint := GLOW if near else STEEL
-		if not taken and i!=lot:
-			plate(p,34,5,2,tint,NIGHT)
-			plate(p-Vector2(0,1),31,5,1,DEEP,NIGHT)
-			caption("+",p.x,p.y-6,tint)
-		elif near:
-			box(p.x-9,p.y+10,18,2,GLOW)
-	if not occupied():
-		layer_at(center.y,station.bind(center,kind))
-	draw_polyline(ellipse_arc(center,Vector2(33,16),0,TAU),FIRE,2)
+	elif confirm and state.pending(blueprint):
+		if state.assist(blueprint):
+			effects.click()
+			planning = false
+	elif confirm and state.improve(blueprint):
+		effects.click()
+		effects.cue(effects.install)
+		if state.pending(blueprint):
+			starts[blueprint] = {"time":time,"origin":refiner_position(mini(7,state.available[1]))}
+			planning = false
 
 func draw_plan() -> void:
-	box(0,43,122,206,Color(NIGHT,.97))
-	box(121,43,1,206,COPPER)
-	caption("MÓDULOS",49,52,FIRE)
-	bevel(CLOSE.get_center(),10,9,3,EDGE)
-	caption("X",108,52,IVORY)
-	box(7,105,1,61,STEEL)
-	for i in [1,2]: box(7,87+i*39,10,1,STEEL)
-	var kind: int = state.buildings.get(lot,blueprint)
-	if state.jobs.has(lot): kind = state.jobs[lot].kind
-	var effect: String = ["HABILITA LA BALIZA Y EL ARCHIVO","1 G1 MANTIENE LA CÚPULA AMPLIADA","3 ENTREGAS DE G0 Y UN G2 PARA LEER"][kind]
-	if state.duration(lot,kind)<Colony.DURATION[kind]: effect += "   AHORRAS 6 S"
-	var reason := state.obstacle(lot,kind)
-	if reason=="FALTA UN G1 LIBRE": reason = "FALTA UN G1"
-	if reason=="REQUIERE COMPILADOR": reason = "SIN COMPILADOR"
-	var label := "INSTALAR"
-	var detail := "USAR 1 G1" if reason=="" else reason
-	if occupied():
-		var working := state.jobs.has(lot)
-		label = "CANCELAR" if working else "DESINSTALAR"
-		if working: effect = "EN PROCESO   %d S" % state.jobs[lot].left
-		if removing: label = "CONFIRMAR"
-		detail = "+" + Colony.format_bytes(Colony.COST[kind] if working else int(Colony.COST[kind]/2))
-		if state.supports_branches(lot):
-			label = "EN USO"
-			detail = "TIENE RAMAS"
-	caption("NODO %d   %s   %s" % [lot+1,Colony.NAMES[kind],effect],320,257,IVORY)
-	for i in range(4):
-		var p := card(i).get_center()
-		var active := i==blueprint and not occupied()
-		var ready := i==3 and not state.supports_branches(lot) and (occupied() or reason=="")
-		var tint := FIRE if ready or active else STEEL
-		var w := int(card(i).size.x/2)
-		var h := int(card(i).size.y/2)
-		var hover := card(i).has_point(board_pointer())
-		bevel(p,w,h,5,IVORY if hover else tint)
-		bevel(p,w-1,h-1,5,Color("61361e") if ready else DEEP if active else NIGHT)
-		if i<3:
-			caption(Colony.NAMES[i],p.x,p.y-12,IVORY if active else tint)
-			var info := "%s   %d S" % [Colony.format_bytes(Colony.COST[i]),state.duration(lot,i)]
-			if state.built(i): info = "INSTALADO"
-			elif state.pending(i): info = "EN PROCESO"
-			elif i!=Kind.WORKSHOP and not state.built(Kind.WORKSHOP): info = "BLOQUEADO"
-			caption(info,p.x,p.y+2,STEEL if info=="BLOQUEADO" else MINT)
+	box(0,43,640,317,NIGHT)
+	caption("ÁRBOL DE MEJORAS",120,54,FIRE,2,1)
+	box(368,78,1,236,EDGE)
+	conduit(PackedVector2Array([TREE[Kind.EXOSCOPE],TREE[Kind.CORE],Vector2(123,139),Vector2(123,199),TREE[Kind.WORKSHOP]]),GLOW)
+	for kind in [Kind.ROUTER,Kind.ARCHIVE]:
+		conduit(PackedVector2Array([TREE[Kind.WORKSHOP],Vector2(244,199),Vector2(244,TREE[kind].y),TREE[kind]]),GLOW if state.built(Kind.WORKSHOP) else STEEL)
+	for kind in TREE.size():
+		var p: Vector2 = TREE[kind]
+		var active := kind==blueprint
+		var tint := FIRE if active else (GLOW if state.built(kind) else STEEL)
+		bevel(p,51,53,6,tint)
+		bevel(p,49,51,5,DEEP if active else NIGHT)
+		if kind==Kind.CORE:
+			draw_set_transform(p-Vector2(0,3)-CORE*.55,0,Vector2.ONE*.55)
+			reactor(false)
+			draw_set_transform(Vector2.ZERO)
 		else:
-			caption(label,p.x,p.y-14,tint)
-			caption(detail,p.x,p.y+4,IVORY)
+			station(p+Vector2(0,3) if kind==Kind.ROUTER else p,kind)
+		caption(Colony.NAMES[kind],p.x,p.y+18,IVORY if active else MINT)
+		if state.pending(kind):
+			caption("EN OBRA",p.x,p.y+33,FIRE)
+			continue
+		if kind==Kind.EXOSCOPE:
+			caption("INSTALADO" if state.built(kind) else "SIN INSTALAR",p.x,p.y+33,tint)
+			continue
+		for i in Colony.max_level(kind):
+			box(p.x-29+i*21,p.y+36,16,3,tint if i<state.levels[kind] else EDGE)
+	var k := blueprint
+	var level: int = state.levels[k]
+	var reason := state.obstacle(k)
+	var info: String = ["PERMITE CREAR ROUTER Y ARCHIVO","AMPLÍA LA CÚPULA DE SOPORTE VITAL","CALIBRA EL ARCHIVO CON 3 CRISTALES","GENERA DATOS DE FORMA CONTINUA","CAMBIO DE PERSPECTIVA"][k]
+	var status := "NIVEL %d DE %d" % [level,Colony.max_level(k)] if level else ("EN OBRA" if state.pending(k) else "SIN INSTALAR")
+	caption(Colony.NAMES[k],502,79,IVORY,2)
+	caption(status,502,105,FIRE)
+	caption(info,502,129,MINT)
+	box(390,149,224,1,EDGE)
+	var value := Colony.effect(k,maxi(1,level))
+	var next := Colony.effect(k,level+1)
+	var upgrading := level>0 and level<Colony.max_level(k)
+	var amount := "DE %d A %d" % [value,next] if upgrading else str(value)
+	match k:
+		Kind.WORKSHOP:
+			caption("LOS G1 CONSTRUYEN",502,161,IVORY)
+			caption("UN %d%% MÁS RÁPIDO" % value,502,179,GLOW)
+			if upgrading: caption("CON LA MEJORA, UN %d%% MÁS RÁPIDO" % next,502,207,FIRE)
+		Kind.ROUTER:
+			caption("DATOS POR CRISTAL ENTREGADO",502,165,IVORY)
+			caption(amount+" B",502,187,GLOW)
+		Kind.ARCHIVE:
+			caption("PUNTOS DE INVESTIGACIÓN",502,162,IVORY)
+			caption("POR CRISTAL ENTREGADO",502,178,IVORY)
+			caption(amount+" PI",502,199,GLOW)
+		Kind.EXOSCOPE:
+			caption("LA COLONIA QUEDA EN PAUSA",502,165,IVORY)
+			caption("HAZ CLIC EN LA LENTE" if level else "CONSTRUCCIÓN EN 1 S",502,187,GLOW)
+		Kind.CORE:
+			caption("PRODUCCIÓN DEL NÚCLEO",502,165,IVORY)
+			caption(amount+" B POR SEGUNDO",502,187,GLOW)
+	var detail := ""
+	if not level and not state.pending(k): detail = "SE NECESITA UN G1 PARA CONSTRUIR"
+	if k==Kind.ROUTER: detail = "UN G1 SE QUEDA EN EL ROUTER"
+	if state.pending(k):
+		detail = "2 G1 CONSTRUYENDO" if state.jobs[k].has("helper") else "OTRO G1 DUPLICA LA VELOCIDAD"
+	if removing: detail = "RECUPERAS "+Colony.format_bytes(state.refund(k))
+	caption(detail,502,222,FIRE if removing else MINT)
+	var action := "MEJORAR" if level else "INSTALAR"
+	if not state.pending(k) and level<Colony.max_level(k): action += "   "+Colony.format_bytes(state.price(k))
+	if reason:
+		action = reason
+		if not state.pending(k) and level<Colony.max_level(k):
+			action = Colony.format_bytes(state.price(k))+"   "+reason
+	if state.pending(k):
+		if state.jobs[k].has("helper"): reason = "EQUIPO COMPLETO"
+		elif not state.available[1]: reason = "FALTA UN G1 LIBRE"
+		else: reason = ""
+		action = reason if reason else "ASIGNAR OTRO G1"
+	if removing: action = "CONFIRMAR"
+	draw_rect(BUY,GLOW if not reason or removing else EDGE)
+	caption(action,502,257,NIGHT if not reason or removing else IVORY)
+	if state.can_remove(k):
+		draw_rect(REMOVE,EDGE,false)
+		caption("VOLVER" if removing else ("X  CANCELAR OBRA" if state.pending(k) else "X  DESMONTAR"),502,293,COPPER)
+	elif k==Kind.WORKSHOP and level: caption("RETIRA PRIMERO LAS RAMAS",502,293,STEEL)
+	box(0,324,640,1,EDGE)
+	caption("FLECHAS  ELEGIR        ENTER  CONFIRMAR        TAB  CERRAR",320,337,MINT)

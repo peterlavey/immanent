@@ -28,9 +28,9 @@ body.ride{max-width:none;padding:0;background:#050810}
 @keyframes pulse{0%,28%,100%{opacity:.7}15%,43%{opacity:1;filter:drop-shadow(0 0 5px #abffff)}}
 @keyframes fail{0%,10%,47%,100%{opacity:.27}6%,43%{opacity:1}}
 </style>
-<header><b>INMANENT</b><nav><button id="sound" aria-pressed="false" title="Sonido (M)">Activar sonido</button><select id="mode" aria-label="Escenario"><option value="start">Origen</option><option value="edge">Frontera</option><option value="end">Convergencia</option></select><button id="reset">Reiniciar</button><button id="pause">Pausar</button><button id="step">+1 ciclo</button></nav></header>
+<header><b>INMANENT</b><nav><button id="sound" aria-pressed="false" title="Sonido (M)">Activar sonido</button><select id="mode" aria-label="Escenario"><option value="start">Origen</option><option value="edge">Frontera</option><option value="end">Convergencia</option></select><button id="reset">Reiniciar</button><button id="pause">Pausar</button><button id="step">+1 paso</button></nav></header>
 <main><section><div id="art"></div><article><small id="layer"></small><h1 id="title"></h1><p id="story"></p><div id="stats"></div><div id="warning" role="status"></div><div id="choices" class="row"></div></article></section>
-<aside><small>OBJETIVO ACTUAL</small><h2 id="goal"></h2><p id="hint"></p><hr><small>CONDICIONES DE SALIDA</small><div id="goals"></div><hr><small>BITÁCORA</small><div id="log"></div><details><summary>Reglas del laboratorio</summary><p>El núcleo aporta 1 byte (B) por ciclo. Cada 1.000 B equivalen a 1 KB y cada 1.000 KB a 1 MB. La fusión en lote usa las clases disponibles y compra los G0 que faltan. El G8 lleva una corona. La cabalgata avanza sola. Un día dura 24 ciclos. El explorador avanza un paso por ciclo y regresa por la misma ruta. Un solo circuito cabe en esta versión. Puedes cambiar de mejora al subir. La pausa manual permite actuar y avanzar de a un ciclo.</p></details></aside></main>
+<aside><small>OBJETIVO ACTUAL</small><h2 id="goal"></h2><p id="hint"></p><hr><small>CONDICIONES DE SALIDA</small><div id="goals"></div><hr><small>BITÁCORA</small><div id="log"></div><details><summary>Reglas del laboratorio</summary><p>El núcleo aporta 1 byte (B) por paso. Cada 1.000 B equivalen a 1 KB y cada 1.000 KB a 1 MB. La fusión en lote usa las clases disponibles y compra los G0 que faltan. El G8 lleva una corona. La cabalgata avanza sola. Un ciclo Genezi dura 24 pasos. El explorador avanza una posición por paso y regresa por la misma ruta. Un solo circuito cabe en esta versión. Puedes cambiar de mejora al subir. La pausa manual permite actuar y avanzar paso a paso.</p></details></aside></main>
 <audio id="heart" preload="auto" src="audio/latido.wav"></audio>
 <script src="pulsos.js"></script><script src="model.js"></script><script src="desert.js"></script>
 <script>
@@ -58,8 +58,8 @@ function render(){
  const w=s.world,r=rules.routes[s.route],g=goals(s),risk=r?Math.max(0,2*(r.distance-s.radius)-1):0
  const descriptions=[
  ['La última órbita','Elian, Mara e Ivo contemplan el reinicio. Un segundo de la nave puede comprar un año de vida al otro lado del cristal.','Desplegar la simulación','Cuando llegue un fragmento, Ivo podrá reconstruir las memorias.'],
- ['El laboratorio de Oru','La guerra ha dividido a los Godhead. La misión dispone de una sola ranura de hardware. La colonia está suspendida.','Elegir hardware','El reloj acelera la producción. El soporte permite sobrevivir más ciclos fuera del núcleo.'],
- ['El núcleo',s.trip?'Explorador en posición '+s.trip.pos+' · Exposición '+s.trip.exposed+'/'+tolerance(s):s.fragment?'El fragmento contiene recuerdos de personas que nunca han visto este lugar.':r?'Exposición prevista de ida y vuelta · '+risk+' ciclos. Límite · '+tolerance(s)+'.':'Conecta el archivo cercano o la cantera de mayor rendimiento.',
+ ['El laboratorio de Oru','La guerra ha dividido a los Godhead. La misión dispone de una sola ranura de hardware. La colonia está suspendida.','Elegir hardware','El reloj acelera la producción. El soporte permite sobrevivir más pasos fuera del núcleo.'],
+ ['El núcleo',s.trip?'Explorador en posición '+s.trip.pos+' · Exposición '+s.trip.exposed+'/'+tolerance(s):s.fragment?'El fragmento contiene recuerdos de personas que nunca han visto este lugar.':r?'Exposición prevista de ida y vuelta · '+risk+' pasos. Límite · '+tolerance(s)+'.':'Conecta el archivo cercano o la cantera de mayor rendimiento.',
  !r?'Elegir un circuito':!s.fragment?'Recuperar el fragmento':!s.archive?'Subir hasta la nave':!g[2]?'Reunir un G8 y cuatro G7':'Cruzar las dos fronteras',
  !s.fragment?'Cada paso fuera del radio consume autonomía. Ampliar el radio protege tanto la ida como el regreso.':!s.archive?'En el laboratorio, vuelve a subir para visitar a Ivo.':'Desde G2 puedes fusionar en lote. En el desierto, los filamentos se apagan y el cuerpo se inclina antes de caer. El pulso de reserva protege al grupo una sola vez.'],
  ['El desierto de silicio','','',''],
@@ -68,10 +68,10 @@ function render(){
  const d=descriptions[w]
  ;['title','story','goal','hint'].forEach((id,i)=>el(id).textContent=d[i])
  el('layer').textContent=['00 / NAVE','01 / GODHEAD','02 / GENEZI','03 / PLACA MADRE','04 / TIERRA','03 / PLACA MADRE'][w]
- el('stats').innerHTML=(w===2?[formatBytes(s.data),'+'+formatBytes(income(s))+'/c','Radio '+s.radius,...s.units.map((n,i)=>'G'+i+' ×'+n)]:w===3?[]:[s.tech==='life'?'Soporte vital':s.tech?'Reloj rápido':'Genezis']).map(x=>'<span>'+x+'</span>').join('')
- el('warning').textContent=w===2&&s.cycle>=rules.warning&&s.cycle<rules.storm?(s.shield?'Escudo activo':'⚠ Descarga en '+(rules.storm-s.cycle)+' ciclos. Perderás la mitad de los datos.'):''
+ el('stats').innerHTML=(w===2?[formatBytes(s.data),'+'+formatBytes(income(s))+'/paso','Radio '+s.radius,...s.units.map((n,i)=>'G'+i+' ×'+n)]:w===3?[]:[s.tech==='life'?'Soporte vital':s.tech?'Reloj rápido':'Genezis']).map(x=>'<span>'+x+'</span>').join('')
+ el('warning').textContent=w===2&&s.cycle>=rules.warning&&s.cycle<rules.storm?(s.shield?'Escudo activo':'⚠ Descarga en '+(rules.storm-s.cycle)+' pasos. Perderás la mitad de los datos.'):''
  el('goals').innerHTML=g.map((v,i)=>(v?'✓ ':'○ ')+['Memorias reconstruidas','Fragmento y hardware','Un G8 y cuatro G7'][i]).join('<br>')
- el('log').innerHTML='Colonia · '+(w===2&&!paused?frequency(s)+' Hz':'suspendida')+' · C'+s.cycle+' · Día '+(1+Math.floor(s.cycle/rules.day))+'<br>'+s.log.join('<br>')
+ el('log').innerHTML='Colonia · '+(w===2&&!paused?frequency(s)+' Hz':'suspendida')+' · Paso '+s.cycle+' · Ciclo '+String(Math.floor(s.cycle/rules.day)).padStart(2,'0')+'<br>'+s.log.join('<br>')
  el('pause').disabled=w!==2
  el('pause').textContent=paused?'Reanudar':'Pausar'
  el('step').disabled=w!==2||!paused

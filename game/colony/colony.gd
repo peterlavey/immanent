@@ -5,33 +5,49 @@ const BIRTH_COST := 10
 const FIRST_DELIVERIES := 5
 const ORB_DATA := 4
 const SIGNAL_PERIOD := 10
-enum Action { BIRTH, G1, G2, BUILD }
-enum Kind { WORKSHOP, BEACON, ARCHIVE }
-const NAMES := ["COMPILADOR","BALIZA","ARCHIVO"]
-const COST := [12,24,30]
-const DURATION := [12,20,24]
+enum Action { BIRTH, G1, G2 }
+enum Kind { WORKSHOP, ROUTER, ARCHIVE, CORE, EXOSCOPE }
+const SITES := [Kind.WORKSHOP,Kind.ROUTER,Kind.ARCHIVE,Kind.EXOSCOPE]
+const NAMES := ["COMPILADOR","ROUTER","ARCHIVO","NÚCLEO","EXOSCOPIO"]
+const COST := [12,24,30,0,0]
+const DURATION := [24,32,36,0,1]
 const SAMPLES := 3
-const LOTS := [
-	Vector2(-64,-64),Vector2(64,-64),Vector2(128,-32),Vector2(160,0),
-	Vector2(128,32),Vector2(64,64),Vector2(-64,64),Vector2(-128,32),
-	Vector2(-160,0),Vector2(-128,-32)
-]
+const G2_RESEARCH := 5
+const MAX_LEVEL := 3
+const UPGRADE_COST := [40,60,50,30,0]
+var levels: Array[int] = [0,0,0,1,1]
 
 var total_orbs := 0
-var daily_orbs := 0
-var daily_fusions := 0
-var daily_builds: Array[String] = []
-var cycle := 0
+# Los G0 son cuerpos de Bito. Cada fusión crea una identidad individual.
+var collectors := 1
+var next_identity := 1
+var free_g1: Array[int] = []
+var free_g2: Array[int] = []
+var assigned_g1 := {}
+var formed_g1: bool:
+	get: return next_identity>1
+var cycle_orbs := 0
+var cycle_fusions := 0
+var cycle_builds: Array[String] = []
+var elapsed_seconds := 0
 var data := 0 # Bytes enteros
-var available := [1, 0, 0]
+var available: Array[int]:
+	get: return [collectors,free_g1.size(),free_g2.size()]
 var received_at := 0
-var buildings := {}
 var jobs := {}
 
 var powered: bool:
-	get: return built(Kind.BEACON)
+	get: return built(Kind.ROUTER)
 var fragment := false
 var samples := 0
+var research := 0
+var g2_unlocked := false
+
+func discovery_pending() -> bool:
+	return not g2_unlocked and research==G2_RESEARCH
+
+func unlock_g2() -> void:
+	if research==G2_RESEARCH: g2_unlocked = true
 
 # Truncar solo la presentación para no anticipar el siguiente umbral.
 static func format_bytes(amount: int) -> String:
@@ -50,36 +66,53 @@ static func format_bytes(amount: int) -> String:
 	return value + " " + BYTE_UNITS[unit]
 
 func built(kind: int) -> bool:
-	return kind in buildings.values()
+	return levels[kind]>0
 
 func pending(kind: int) -> bool:
-	for job in jobs.values():
-		if job.kind==kind: return true
-	return false
+	return jobs.has(kind)
 
-func duration(site: int, kind: int) -> int:
-	if kind!=Kind.WORKSHOP and built(Kind.WORKSHOP):
-		if posmod(site-buildings.find_key(Kind.WORKSHOP),LOTS.size()) in [1,LOTS.size()-1]:
-			return DURATION[kind]-6
-	return DURATION[kind]
+static func effect(kind: int, level: int) -> int:
+	match kind:
+		Kind.WORKSHOP: return 25*level
+		Kind.ROUTER: return ORB_DATA + maxi(0,level-1)
+		Kind.CORE: return 1 + 2*(level-1)
+	return level
+
+func crystal_value() -> int:
+	return effect(Kind.ROUTER,levels[Kind.ROUTER])
+
+func research_points() -> int:
+	return levels[Kind.ARCHIVE]
 
 func rate() -> int:
-	return 1 + 3 * available[1] + 15 * available[2]
+	return effect(Kind.CORE,levels[Kind.CORE]) + 3 * available[1] + 15 * available[2]
 
 func collect(orbs: int) -> void:
 	total_orbs += orbs
-	daily_orbs += orbs
-	data += orbs*ORB_DATA
-	if built(Kind.ARCHIVE): samples = mini(SAMPLES,samples+orbs)
-	if built(Kind.WORKSHOP) and not jobs.is_empty():
-		var job: Dictionary = jobs.values().front()
-		job.left = maxi(1,job.left-orbs)
+	cycle_orbs += orbs
+	data += orbs*crystal_value()
+	if built(Kind.ARCHIVE):
+		samples = mini(SAMPLES,samples+orbs)
+		research = mini(G2_RESEARCH,research+orbs*research_points())
+
+func build_speed(kind: int) -> float:
+	var speed := 1.0 + effect(Kind.WORKSHOP,levels[Kind.WORKSHOP])/100.0
+	return speed * (2 if pending(kind) and jobs[kind].has("helper") else 1)
+
+func assist(kind: int) -> bool:
+	if not pending(kind) or jobs[kind].has("helper") or free_g1.is_empty(): return false
+	jobs[kind].helper = free_g1.pop_back()
+	return true
+
+func finish_job(kind: int) -> void:
+	if jobs[kind].has("helper"): free_g1.append(jobs[kind].helper)
+	jobs.erase(kind)
 
 func can(action: int) -> bool:
 	match action:
 		Action.BIRTH: return total_orbs >= FIRST_DELIVERIES and data >= BIRTH_COST
-		Action.G1, Action.G2: return available[action - 1] >= (1 << action)
-		Action.BUILD: return available[1] > 0 or not buildings.is_empty() or not jobs.is_empty()
+		Action.G1: return collectors >= (1 << action)
+		Action.G2: return g2_unlocked and free_g1.size() >= (1 << action)
 	return false
 
 func act(action: int) -> void:
@@ -87,55 +120,80 @@ func act(action: int) -> void:
 	match action:
 		Action.BIRTH:
 			data -= BIRTH_COST
-			available[0] += 1
+			collectors += 1
 		Action.G1, Action.G2:
-			available[action - 1] -= 1 << action
-			available[action] += 1
-			daily_fusions += 1
+			if action==Action.G1:
+				collectors -= 1 << action
+				free_g1.append(next_identity)
+			else:
+				free_g1.resize(free_g1.size() - (1 << action))
+				free_g2.append(next_identity)
+			next_identity += 1
+			cycle_fusions += 1
 
-func obstacle(site: int, kind: int) -> String:
-	if site < 0 or site >= LOTS.size() or kind < 0 or kind >= COST.size(): return "FUERA DE NODO"
-	if buildings.has(site) or jobs.has(site): return "NODO OCUPADO"
-	if kind!=Kind.WORKSHOP and not built(Kind.WORKSHOP): return "REQUIERE COMPILADOR"
-	if built(kind): return "YA INSTALADO"
+static func max_level(kind: int) -> int:
+	return 1 if kind==Kind.EXOSCOPE else MAX_LEVEL
+
+func price(kind: int) -> int:
+	return UPGRADE_COST[kind]*levels[kind] if built(kind) else COST[kind]
+
+func obstacle(kind: int) -> String:
+	if kind<0 or kind>=levels.size(): return "TIPO DESCONOCIDO"
 	if pending(kind): return "EN PROCESO"
-	if available[1] < 1: return "FALTA UN G1 LIBRE"
-	if data < COST[kind]: return "FALTAN " + format_bytes(COST[kind]-data)
+	if levels[kind]>=max_level(kind): return "NIVEL MÁXIMO"
+	if kind in [Kind.ROUTER,Kind.ARCHIVE] and not built(Kind.WORKSHOP): return "REQUIERE COMPILADOR"
+	if not formed_g1: return "FORMA TU PRIMER G1"
+	if not built(kind) and free_g1.is_empty(): return "FALTA UN G1 LIBRE"
+	if data < price(kind): return "FALTAN " + format_bytes(price(kind)-data)
 	return ""
 
-func build(site: int, kind: int) -> bool:
-	if obstacle(site,kind) != "": return false
-	data -= COST[kind]
-	available[1] -= 1
-	var work := duration(site,kind)
-	jobs[site] = {"kind":kind,"left":work,"total":work}
+func improve(kind: int) -> bool:
+	if obstacle(kind) != "": return false
+	data -= price(kind)
+	if built(kind):
+		levels[kind] += 1
+		record_build(kind)
+	else:
+		assigned_g1[kind] = free_g1.pop_back()
+		jobs[kind] = {"kind":kind,"left":DURATION[kind],"total":DURATION[kind]}
 	return true
 
-func supports_branches(site: int) -> bool:
-	return buildings.get(site)==Kind.WORKSHOP and (buildings.size()>1 or not jobs.is_empty())
+func record_build(kind: int) -> void:
+	if NAMES[kind] not in cycle_builds: cycle_builds.append(NAMES[kind])
 
-func remove(site: int) -> void:
-	if supports_branches(site): return
-	if buildings.get(site)==Kind.BEACON: available[1] += 1
-	if buildings.get(site)==Kind.ARCHIVE: samples = 0
-	if jobs.has(site):
-		data += COST[jobs[site].kind]
-		available[1] += 1
-		jobs.erase(site)
-	elif buildings.has(site):
-		data += int(COST[buildings[site]]/2)
-		buildings.erase(site)
+func can_remove(kind: int) -> bool:
+	if pending(kind): return true
+	if kind==Kind.CORE or not built(kind): return false
+	return kind!=Kind.WORKSHOP or (not powered and not built(Kind.ARCHIVE) and not pending(Kind.ROUTER) and not pending(Kind.ARCHIVE))
 
-func tick() -> void:
-	cycle += 1
+func refund(kind: int) -> int:
+	if pending(kind): return COST[kind]
+	var spent: int = COST[kind]
+	for level in range(1,levels[kind]): spent += UPGRADE_COST[kind]*level
+	return int(spent/2)
+
+func release_g1(kind: int) -> void:
+	free_g1.append(assigned_g1[kind])
+	assigned_g1.erase(kind)
+
+func remove(kind: int) -> void:
+	if not can_remove(kind): return
+	data += refund(kind)
+	if pending(kind): finish_job(kind)
+	if assigned_g1.has(kind): release_g1(kind)
+	if kind==Kind.ARCHIVE: samples = 0
+	levels[kind] = 0
+
+func tick(reader_ready := true) -> void:
+	elapsed_seconds += 1
 	data += rate()
-	for site in jobs.keys():
-		var job: Dictionary = jobs[site]
-		job.left -= 1
-		if job.left == 0:
-			daily_builds.append(NAMES[job.kind])
-			buildings[site] = job.kind
-			jobs.erase(site)
-			if job.kind!=Kind.BEACON: available[1] += 1
-	if cycle % SIGNAL_PERIOD == 0 and fragment and samples==SAMPLES and built(Kind.ARCHIVE) and available[2] > 0 and not received_at:
-		received_at = cycle
+	for kind in jobs.keys():
+		var job: Dictionary = jobs[kind]
+		job.left -= build_speed(kind)
+		if job.left <= 0:
+			levels[kind] = 1
+			record_build(kind)
+			finish_job(kind)
+			if job.kind!=Kind.ROUTER: release_g1(kind)
+	if reader_ready and elapsed_seconds % SIGNAL_PERIOD == 0 and fragment and samples==SAMPLES and built(Kind.ARCHIVE) and available[2] > 0 and not received_at:
+		received_at = elapsed_seconds

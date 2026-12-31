@@ -166,12 +166,29 @@ func module_base(p: Vector2, size: float) -> void:
 	plate(p-Vector2(0,4),size-4,8,1,EDGE,NIGHT)
 	plate(p-Vector2(0,5),size-10,6,2,NIGHT,DEEP)
 
+var lens_flash_until := 0.0
+
 func station(p: Vector2, kind: int, progress := 1.0) -> void:
 	module_base(p,34)
 	var active := progress >= 1.0
 	var tint := GLOW if active else COPPER
 	var layers := floori(progress*4)
 	match kind:
+		Kind.EXOSCOPE:
+			if layers:
+				plate(p-Vector2(0,10),15,4,4,COPPER,EDGE)
+				box(p.x-4,p.y-22,8,12,STEEL)
+			if layers>=2:
+				var lens := p-Vector2(0,25)
+				bevel(lens,18,16,9,COPPER)
+				bevel(lens,16,14,8,NIGHT)
+				bevel(lens,12,11,6,EDGE)
+				if active:
+					var flash := time<lens_flash_until
+					halo(lens,28 if flash else 16,GLOW,.65 if flash else .25)
+					bevel(lens,10,9,5,IVORY if flash else GLOW)
+					bevel(lens,6,6,3,FIRE if flash else DEEP)
+					box(lens.x-5,lens.y-6,4,3,IVORY)
 		Kind.ARCHIVE:
 			for i in range(layers):
 				var q := p-Vector2(0,10+i*6)
@@ -192,7 +209,7 @@ func station(p: Vector2, kind: int, progress := 1.0) -> void:
 					var pin := face[1]+V*(4+j*8)
 					draw_line(pin+Vector2(0,2),pin+drop,NIGHT,3)
 					box(pin.x-1,pin.y+3,2,3,tint)
-		Kind.BEACON:
+		Kind.ROUTER:
 			for i in range(layers):
 				plate(p-Vector2(0,10+i*6),20-i*4,3,6,STEEL,EDGE)
 			if active:
@@ -209,16 +226,17 @@ func conduit(path: PackedVector2Array, tint: Color) -> void:
 	draw_polyline(crest,tint,1.5)
 
 func site_position(site: int) -> Vector2:
-	return CORE + Colony.LOTS[site]
+	return CORE + [Vector2(-128,-32),Vector2(128,-32),Vector2(-64,64),Vector2.ZERO,Vector2(64,64)][site]
 
 func network(model: Colony) -> void:
-	for site in model.buildings:
+	for site in Colony.SITES:
+		if not model.built(site): continue
 		var p := site_position(site)
 		conduit(PackedVector2Array([CORE,p]),STEEL)
 		var pulse := p.lerp(CORE,fposmod(time*.65+site*.27,1))
 		box(pulse.x-2,pulse.y-1,4,2,GLOW)
-		if model.buildings[site]!=Kind.WORKSHOP:
-			var origin := site_position(model.buildings.find_key(Kind.WORKSHOP))
+		if site in [Kind.ROUTER,Kind.ARCHIVE]:
+			var origin := site_position(Kind.WORKSHOP)
 			conduit(PackedVector2Array([origin,p]),GLOW)
 
 # La profundidad se mide en el suelo. El vuelo y el salto solo cambian el dibujo.
@@ -237,18 +255,24 @@ func construction(model: Colony, fraction: float, starts: Dictionary) -> void:
 	for site in model.jobs:
 		var job: Dictionary = model.jobs[site]
 		var p := site_position(site)
-		var progress: float = (job.total-job.left+fraction)/job.total
+		var progress: float = minf(1.0,(job.total-job.left+fraction*model.build_speed(site))/job.total)
 		var start: Dictionary = starts[site]
 		var travel := smoothstep(0,.8,time-start.time)
 		var target := p+Vector2(24*signf(p.x-CORE.x),-15+sin(time*6)*3)
 		var worker: Vector2 = start.origin.lerp(target,travel)
 		worker.y -= sin(travel*PI)*32
 		layer_at(p.y,draw_worksite.bind(p,job.kind,progress,worker,travel>=1))
-		layer_at(lerpf(start.origin.y+15,p.y,travel),organism.bind(worker,1,time*7,true))
+		if travelling: queue_traveller(worker,1,true)
+		else: layer_at(lerpf(start.origin.y+15,p.y,travel),organism.bind(worker,1,time*7,true))
+		if job.has("helper"):
+			var helper := p+Vector2(-24*signf(p.x-CORE.x),-15+sin(time*6+PI)*3)
+			if travelling: queue_traveller(helper,1,true)
+			else: layer_at(p.y,organism.bind(helper,1,time*7+PI,true))
 
 func draw_worksite(p: Vector2, kind: int, progress: float, worker: Vector2, arrived: bool) -> void:
 	if arrived:
 		station(p,kind,progress)
+		if travelling: return
 		var tip := p-Vector2(0,8+progress*20)
 		draw_line(worker,tip,FIRE,1)
 		for i in range(5):
@@ -258,10 +282,10 @@ func draw_worksite(p: Vector2, kind: int, progress: float, worker: Vector2, arri
 	box(p.x-21,p.y+13,42,5,NIGHT)
 	box(p.x-20,p.y+14,floorf(40*progress),3,FIRE)
 
-func organism(p: Vector2, kind: int, phase: float, working := false, scared := false) -> void:
+func organism(p: Vector2, kind: int, phase: float, working := false, scared := false, zoom := 1.0) -> void:
 	var light := FIRE if working else IVORY
 	var body := COPPER if working else STEEL
-	draw_set_transform(p.round())
+	draw_set_transform(p.round(),0,Vector2.ONE*zoom)
 	if kind==0:
 		hatchling(phase,0,0,0,false)
 	elif kind==1:
@@ -364,7 +388,8 @@ func queue_swarm() -> void:
 	for o in swarm.orbs:
 		if not o.special: layer_at(o.ground.y,draw_orb.bind(o))
 	for w in swarm.bodies:
-		layer_at(w.floor_pos.y,draw_walker.bind(w))
+		if travelling: queue_traveller(w.floor_pos-Vector2(0,11+w.height),0,false,w)
+		else: layer_at(w.floor_pos.y,draw_walker.bind(w))
 
 func draw_orb(o: Walkers.Orb) -> void:
 	if o.ripple>0:
@@ -443,6 +468,13 @@ func reactor(received: bool) -> void:
 		draw_line(contact-V*7,contact+V*7,STEEL,3)
 		draw_line(contact-V*4,contact+V*4,IVORY,1)
 
+	if travelling:
+		var opening := 1.0-smoothstep(.80,1.0,nightfall)
+		bevel(DOOR,11,9,3,Color(COPPER,nightfall))
+		bevel(DOOR,10,8,3,NIGHT)
+		box(DOOR.x-7,DOOR.y-6,14,12,Color(FIRE,opening))
+		box(DOOR.x-6,DOOR.y-1,12,2,Color(GLOW,nightfall))
+
 func resident_position(kind: int, i: int) -> Vector2:
 	if kind==1: return refiner_position(i)
 	var side := 1 if i%2 else -1
@@ -452,11 +484,12 @@ func resident_position(kind: int, i: int) -> Vector2:
 func residents(counts: Array) -> void:
 	for k in [1,2]:
 		for i in range(mini(counts[k],8)):
-			if forming(k,i): continue
+			if not travelling and forming(k,i): continue
 			var phase := time*(1.6+i*.12)+i*4
 			var p := resident_position(k,i)
 			var ground_y := 114.0+(i/2%2)*25 if k==1 else 86.0
-			layer_at(ground_y,draw_resident.bind(p,k,phase*2))
+			if travelling: queue_traveller(p,k)
+			else: layer_at(ground_y,draw_resident.bind(p,k,phase*2))
 
 func draw_resident(p: Vector2, kind: int, phase: float) -> void:
 	halo(p,24,MINT,.25)
@@ -572,3 +605,63 @@ func draw_burst(f: Fusion, elapsed: float) -> void:
 		var dest := resident_position(f.kind,f.slot%Walkers.MAX_VISIBLE)
 		var pos := p.lerp(dest,travel)-Vector2(0,16*sin(PI*travel))
 		draw_resident(pos,f.kind,2*(time*(1.6+f.slot*.12)+f.slot*4))
+
+# La vuelta al núcleo es solo visual. Se conservan los destinos, las cargas y los turnos.
+const REST_DURATION := 2.4
+const DOOR := CORE + Vector2(0,14)
+var rest_time := 0.0
+var nightfall := 0.0
+var travelling := false
+var returning := false
+var traveller := 0
+
+func begin_rest_frame(evening: bool, morning: bool) -> void:
+	traveller = 0
+	returning = evening
+	travelling = evening or (morning and rest_time<REST_DURATION)
+	nightfall = 0.0
+	if travelling:
+		nightfall = smoothstep(0,REST_DURATION,rest_time)
+		if morning: nightfall = 1.0-nightfall
+
+func queue_traveller(p: Vector2, kind: int, working := false, walker: Walkers.Walker = null) -> void:
+	var delay := fmod(traveller*.19,.94)
+	traveller += 1
+	var t := smoothstep(delay,delay+1.4,rest_time)
+	var outside := 1.0-t if returning else t
+	if outside<=0: return
+	var ground := DOOR.lerp(p,outside)
+	if p.y<CORE.y:
+		ground.x += signf(p.x-CORE.x)*sin(outside*PI)*48
+	var height := sin(outside*PI)*(12 if kind else 6)
+	if kind==0: height += absf(sin(outside*PI*4))*7
+	var pos := ground-Vector2(0,height)
+	var scale := smoothstep(0,.18,outside)
+	layer_at(maxf(CORE.y+1,ground.y+12),draw_traveller.bind(pos,kind,working,scale,walker))
+
+func draw_traveller(pos: Vector2, kind: int, working: bool, scale: float, walker: Walkers.Walker) -> void:
+	if walker:
+		draw_set_transform(pos.round(),0,Vector2(walker.facing,1)*scale)
+		hatchling(rest_time*12,1,0,0,false)
+		draw_set_transform(Vector2.ZERO)
+		if scale>.6:
+			if walker.carrying_fragment: crystal(pos-Vector2(10,8))
+			elif walker.task==Walkers.Task.CARRY: orb(pos-Vector2(10,6),5)
+	else:
+		organism(pos,kind,rest_time*6,working,false,scale)
+
+func draw_sleep_lights() -> void:
+	if not travelling: return
+	var shade := Color("090e2e",.66*nightfall)
+	box(0,0,640,360,shade)
+	var breath := .5+.5*sin(rest_time*2)
+	halo(CORE-Vector2(0,37),90,FIRE,nightfall*(.25+.17*breath))
+	for side in [-1,1]:
+		for i in 5:
+			var lamp := CORE+Vector2(side*(12+i*4),-4-i*2)
+			box(lamp.x,lamp.y,2,4,Color(FIRE,nightfall*(.5+.5*breath)))
+	for i in 45:
+		var p := Vector2(22+(i*137)%596,52+(i*i*13+i*7)%151)
+		var pulse := .5+.5*sin(i*4+rest_time*1.6)
+		box(p.x,p.y,2,2,Color(IVORY,pulse*nightfall*.8))
+		if pulse>.94: box(p.x-1,p.y+1,4,1,Color(GLOW,nightfall*.7))

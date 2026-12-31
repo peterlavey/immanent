@@ -26,7 +26,7 @@ function scenario(mode) {
   return s
 }
 function record(s,msg) {
-  s.log.unshift('C' + s.cycle + ' · ' + msg)
+  s.log.unshift('Paso ' + s.cycle + ' · ' + msg)
   s.log.length = Math.min(6,s.log.length)
 }
 function income(s) {
@@ -39,7 +39,7 @@ function tick(s) {
   if(s.world !== 2) return
   s.cycle++
   s.data = Math.min(Number.MAX_SAFE_INTEGER, s.data + income(s))
-  if(s.cycle === rules.warning) record(s,'Oru detecta una descarga en 12 ciclos.')
+  if(s.cycle === rules.warning) record(s,'Oru detecta una descarga en 12 pasos.')
   if(s.cycle === rules.storm) {
     if(!s.shield) s.data = Math.floor(s.data/2)
     record(s,s.shield ? 'Descarga desviada.' : 'Descarga. Se perdió la mitad de los datos.')
@@ -107,13 +107,13 @@ function actions(s) {
   } else if(s.world===1) {
     add('Volver a la nave ↑',true,()=>s.world=0)
     add('Acelerar a 2 Hz',s.tech!=='clock',()=>s.tech='clock')
-    add('Soporte vital · 7 ciclos a 1 Hz',s.tech!=='life',()=>s.tech='life')
+    add('Soporte vital · 7 pasos a 1 Hz',s.tech!=='life',()=>s.tech='life')
     add('Entrar en la colonia ↓',s.tech,()=>s.world=2)
   } else if(s.world===2) {
     add('Subir al laboratorio ↑',true,()=>s.world=1)
     add('Crear G0',true,()=>s.units[0]++,rules.birth)
     add('Radio +1',s.radius<8,()=>s.radius++,rules.radius)
-    if(s.route===null) rules.routes.forEach((r,i)=>add(r.name+' · '+r.distance+' pasos · +'+formatBytes(r.bonus)+'/c',true,()=>s.route=i,rules.wire))
+    if(s.route===null) rules.routes.forEach((r,i)=>add(r.name+' · '+r.distance+' pasos · +'+formatBytes(r.bonus)+'/paso',true,()=>s.route=i,rules.wire))
     else if(!s.fragment && !s.trip) add('Enviar G0',s.units[0]>0,()=>{
       s.units[0]--;s.trip={pos:0,step:1,exposed:0}
     })
