@@ -1,38 +1,51 @@
 shader_type spatial;
 render_mode unshaded;
-float hash(vec2 pos) {
-	return fract(sin(dot(mod(pos,100.),vec2(45.54,123.45)))*2341.47);
-}
-float cloud(vec2 pos) {
-	vec2 p = floor(pos);
-	vec2 u = smoothstep(vec2(0.),vec2(1.),fract(pos));
-	return mix(mix(hash(p),hash(p+vec2(1,0)),u.x),mix(hash(p+vec2(0,1)),hash(p+vec2(1.)),u.x),u.y);
+uniform float clock;
+
+float spark(vec2 p) {
+	return fract(sin(dot(floor(p),vec2(43.2,31.7)))*1773.);
 }
 
 void fragment() {
-	vec2 p = (UV-.5)*vec2(40.,22.);
-	vec2 pixel = floor(p*33.)/33.;
-	float dust = cloud(pixel*.7)+.4*cloud(pixel*1.9)+.2*cloud(pixel*4.3);
-	float band = exp(-.22*abs(p.y+1.5+.28*p.x+2.*dust));
-	vec3 sky = vec3(.019,.026,.09)+vec3(.21,.18,.46)*band*dust;
-	sky += vec3(.26,.20,.12)*step(.996,hash(floor(pixel*32.)))*(1.+hash(floor(pixel*32.)+.4));
-	vec2 q = (p-vec2(-6.25,-1.05))*1.31;
-	q = mat2(vec2(.96,.28),vec2(-.28,.96))*q;
-	float ring = length(q*vec2(1.,5.5));
-	float r = length(q);
-	sky += vec3(.42,.24,.47)*exp(-2.*abs(r-2.63));
-	if (r<2.63) {
-		vec3 n = vec3(q/2.63,sqrt(1.-pow(r/2.63,2.)));
-		float day = clamp(dot(n,normalize(vec3(.85,-.69,-.48))),0.,1.);
-		float gas = .53+.29*sin(9.*q.y+3.*cloud(pixel))+.16*sin(q.y*36.);
-		sky = mix(vec3(.06,.037,.16),vec3(1.,.56,.33),sqrt(day)*(.67+.39*gas));
-		sky += pow(1.-n.z,3.)*vec3(.46,.56,.98);
-		sky += vec3(.22,.21,.3)*pow(max(0.,n.x),2.);
+	vec2 p = (UV-.5)*vec2(40.,-22.);
+	float x = p.x, y = p.y;
+	vec3 c = mix(vec3(.12,.08,.23),vec3(.07,.34,.45),smoothstep(-5.,5.,x+y));
+	c += vec3(.2,.34,.37)*exp(-.19*abs(y-2.-.32*x));
+	// Cavidades excavadas a ambos lados de la corriente.
+	for(int i=0;i<4;i++){
+		float k = float(i);
+		float u = abs(x+.55*y)-3.-2.3*k;
+		float v = mod(y+.26*abs(x)+k*1.33,3.8)-1.9;
+		float r = length(vec2((u-3.)*.48,v));
+		if(u>0. && r<1.84){
+			float edge = smoothstep(1.54,1.84,r);
+			vec3 rock = mix(vec3(.14,.12,.23),vec3(.68,.49,.44),edge);
+			float fire = exp(-2.3*r)*(1.+.14*sin(clock*2.+k));
+			rock += vec3(1.,.49,.08)*(fire*2.9+.28*exp(-9.*abs(r-.86)));
+			c = mix(c,rock,.54+.11*k);
+		}
 	}
-	if (ring>3.09 && ring<5.17 && (q.y>0. || r>2.63)) {
-		float lines = .58+.16*cos(8.*ring)+.16*sin(37.*ring);
-		if (ring>4.39 && ring<4.58) lines *= .18;
-		sky = mix(sky,vec3(1.,.68,.47),lines*.94);
+	for(int i=0;i<2;i++){
+		float s = float(i)*2.-1.;
+		float d = y-1.85-.22*x-1.26*sin(.51*x+.54*s);
+		float dust = spark(vec2(x*13.-s*clock*23.,d*18.));
+		vec3 tint = i==0 ? vec3(.02,.89,.87) : vec3(1.,.27,.25);
+		c += tint*(.39*exp(-1.9*abs(d))+.61*exp(-15.*abs(d))+.43*step(.89,dust)*exp(-4.*abs(d)));
 	}
-	ALBEDO = sky;
+	// Fuego cruzado por encima del refugio. El impacto se extingue en la roca.
+	for(int i=0;i<2;i++){
+		float s = float(i)*2.-1.;
+		float t = mod(clock+float(i)*1.25,7.);
+		float dx = x*s-7.+max(0.,1.25-t)*13.;
+		float dy = y-2.5+.14*x*s;
+		vec3 flash = i==0 ? vec3(1.,.26,.09) : vec3(.26,.78,1.);
+		float age = max(0.,t-1.25);
+		vec2 debris = vec2(dx,dy+age*age*2.);
+		float radius = length(debris);
+		float ray = floor(atan(debris.y,debris.x+.001)*9.);
+		float shell = abs(radius-age*(1.+spark(vec2(ray,s))*3.));
+		c += flash*step(1.25,t)*exp(-shell*21.-age*2.3)*1.65;
+		c += flash*(exp(-abs(dy)*23.-abs(dx)*1.2)*step(t,1.25)*2.+exp(-length(vec2(dx,dy))*1.4-abs(t-1.25)*5.)*2.);
+	}
+	ALBEDO = floor(c*32.)/32.;
 }

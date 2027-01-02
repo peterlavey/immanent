@@ -21,13 +21,13 @@ func _ready() -> void:
 	monitor.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	deck.build(SCREEN,GLASS,monitor)
 	add_child(player)
-	player.build(Color("ff9f47"))
+	player.build()
 	player.position = Vector3(1.22,0,2.85)
-	player.rotation.y = .43
+	player.rotation.y = .77
 	add_child(watcher)
-	watcher.build(Color("4de8ea"))
-	watcher.position = Vector3(-2.68,0,1.15)
-	watcher.rotation.y = -1.04
+	watcher.build(true)
+	watcher.position = Vector3(-3.39,0,1.15)
+	watcher.rotation.y = .86
 	watcher.animate(2.,0.)
 	player.animate(0.,0.)
 	frame(0.)
@@ -51,11 +51,14 @@ func walk(direction: Vector2, delta: float) -> void:
 	if away.length()<1.03: pos = watcher.position+away.normalized()*1.03
 	var travel := pos-player.position
 	if travel.length_squared()>.000001:
-		player.rotation.y = lerp_angle(player.rotation.y,atan2(-travel.x,-travel.z),1.-exp(-delta*14.))
+		player.rotation.y = lerp_angle(player.rotation.y,atan2(travel.x,travel.z),1.-exp(-delta*14.))
 	player.position = pos
 	player.animate(clock,travel.length(),delta)
 	watcher.animate(clock+2.,0.)
 	deck.animate(clock)
+	# El aliado se resguarda tras el labio mineral durante el barrido.
+	watcher.rotation.y = lerp_angle(watcher.rotation.y,-1.22 if deck.alert else .86,1.-exp(-delta*3.))
+	watcher.body.position.y -= .34*smoothstep(.0,1.,-watcher.rotation.y)
 	frame(1.)
 
 func frame(amount: float) -> void:
@@ -63,14 +66,14 @@ func frame(amount: float) -> void:
 	var close := SCREEN+Vector3.BACK*(GLASS.y*.5/tan(deg_to_rad(FOV)*.5))
 	var pos := player.position
 	var retreat := maxf(0.,pos.z-2.85)
-	var end := Vector3(pos.x*.48,3.65,9.45+retreat*1.03)
-	var target := Vector3(pos.x*.26,1.24-retreat*.32,0)
+	var end := Vector3(pos.x*.48,2.95,9.85+retreat*1.03)
+	var target := Vector3(pos.x*.26,1.69-retreat*.32,0)
 	var arc := sin(PI*amount)
 	camera.position = close.lerp(end,amount)+Vector3(.83,.43,0)*arc
 	camera.look_at(SCREEN.lerp(target,amount))
 	camera.rotate_object_local(Vector3.BACK,-.075*arc)
-	player.face_camera(camera.position)
-	watcher.face_camera(camera.position)
+	deck.floor_mat.set_shader_parameter("hero",Vector2(pos.x,pos.z))
+	deck.floor_mat.set_shader_parameter("ally",Vector2(watcher.position.x,watcher.position.z))
 	var paused := smoothstep(.56,.78,amount)
 	deck.pause_lamp.visible = paused>0.
 	deck.pause_lamp.scale = Vector3.ONE*maxf(.01,paused)

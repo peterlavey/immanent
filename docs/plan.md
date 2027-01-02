@@ -1,5 +1,33 @@
 # Estado y próxima iteración
 
+## Guion por capítulos
+
+El autor aprobó [La otra orilla](guion/02-la-otra-orilla.md). [La trama](guion/03-la-trama.md) dificultaba la orientación y [La Corona](guion/03-la-corona.md) recordaba demasiado a edificios humanos. La [nueva panorámica](guion/tecnologia-godhead/panoramica.png) explora una ciudad orientada por corrientes y escamas de vigilancia.
+
+El autor aprobó el [diseño definitivo de los Godhead](referencias/godhead/01-union.png). La lámina fija la posición lateral de los ojos y los tres momentos de la unión. La masa adaptable pasa de tentáculos a una superficie de contacto ancha y se recoge al cerrarse el rostro. La [ficha de anatomía](guion/godhead.md) reúne las vistas y la maqueta de Blender. En Godot se usa la postura cerrada del fotograma 133.
+
+Verificación en Blender 5.1.1. En el [primer fotograma a escala del dibujo](modelos/Godhead-13-perfil-masa.png) los centros de las cuatro pupilas se proyectan a menos de un píxel de sus posiciones de referencia. En el fotograma 84 se distinguen las prolongaciones, en el 107 se ensanchan hasta tocarse y en el 133 las placas completan el rostro. Entre los fotogramas 82 y 133 la variación de volumen medida en las mallas cerradas fue inferior al 0,05 % en ambas mitades. La [vista desde tres ángulos](modelos/Godhead-13-angulos-masa.png) usa la misma postura. Los iris siguen pintados y se aprecia algo de estiramiento de textura. El movimiento está animado sin simulación de colisiones.
+
+El autor eligió desarrollar las [seis tecnologías ilustradas](guion/tecnologia-godhead.md). El color de la carne da pistas sobre las emociones y puede ocultarse con la coraza. Los individuos varían en silueta, color y material. El protagonista conserva el aspecto de lapislázuli y marfil. Sus grietas de guerra están reparadas con oro.
+
+Lo que parece una nariz y una boca son [perforaciones que los propios Godhead hacen en la coraza](guion/godhead.md#perforaciones-de-la-coraza). El autor fijó su origen cultural. Queda abierto qué significado les dan. Las láminas elegidas se conservan sin cambios.
+
+El autor eligió conservar la [lámina de corazas 11 a 14](referencias/godhead/02-corazas-11-14.png) como referencia de personajes y [El paso del nácar](referencias/godhead/03-paso-del-nacar.png) como referencia de ambiente. La [ficha de materiales y formas](guion/godhead.md#materiales-y-formas) conserva la propuesta de estatus. Queda por definir el rango del protagonista y decidir si el jugador puede aprovechar el paso que las escamas abren para el 14. La primera adaptación jugable se describe en [Base rebelde](#base-rebelde).
+
+## Base rebelde
+
+El autor fijó que los protagonistas se ocultan en bases rebeldes durante la guerra civil. En Godot ya se puede recorrer [el laboratorio de una de ellas](refugio.png). Las cavidades ámbar, las corrientes turquesa y coral, los disparos y las placas que se cierran durante la vigilancia son una propuesta de puesta en escena. El barrido se repite cada siete segundos del reloj local. No afecta a las acciones ni a los inventarios.
+
+El [exportador de Blender](../tools/godhead_game.py) reduce el [modelo del 13](../game/godhead/oru.glb) a 9.841 triángulos y una textura de 384 × 256. Los iris están pintados. El aliado ciruela usa la misma geometría con otra silueta y paleta en el sombreador. La apertura de las mitades y la manipulación con tentáculos siguen pendientes.
+
+Verificado en Godot 4.7.2 con ventana a 30 pasos por segundo, en `game/colony/test.tscn` con `-- --passage --refuge`. Al cruzar por el Exoscopio se vio el aviso de barrido. Con D apareció [Activar Nadir](refugio-nadir.png). Con S se alcanzó [el fondo](refugio-atras.png) una vez despejado el paso. Con A y W se volvió hacia el monitor y E devolvió la colonia al mismo instante. La prueba completa sin ventana también terminó en OK, incluidos Nadir, la pérdida de foco y la suspensión de los relojes.
+
+Siguiente decisión. Probar si se reconoce la vigilancia por el giro del nácar y la reacción del aliado sin leer el aviso. Decidir después si el jugador deberá ocultar su tejido o esperar para salir.
+
+## Estado de la presentación
+
+El [icono de Inmanent](../game/intro/icon.png) combina el eclipse azul del prólogo con las tres líneas de cobre de la portada. Godot 4.7.2 cargó la textura de 512 × 512 desde `application/config/icon` en una prueba aislada. Las tres líneas se distinguen a 48 × 48.
+
 Godot abre con el prólogo humano. Al terminar o saltarlo aparece la portada del mayor descubrimiento guardado. La portada espera sin reproducir relatos automáticamente. Elian narra el prólogo en primera persona. El doble latido del logo enlaza la despedida de Elian con el despertar Genezi. El prólogo humano consta de seis tomas con paralaje leve y animación ambiental en pixel art por capas con una paleta de carbón, acero, marfil y cobre. La luz del botón señala la última decisión de Elian. La primera partida de cada sesión presenta el relato Genezi. Completarlo o saltarlo se recuerda en memoria hasta cerrar el juego. Se ignora la antigua marca intro_genezi del archivo de descubrimientos. En las siguientes entradas Start abre la colonia directamente. La escena emite `project_started` después de la activación. Despertar desde la portada Genezi normal abre la colonia. Llegar al laboratorio registra el descubrimiento Godhead y llegar al puente registra el humano. Falta continuar la campaña después del primer recuerdo. Las previsualizaciones no guardan cambios.
 
 Hay un laboratorio local de reglas con gráficos esquemáticos y controles para avanzar por pasos. La guerra, el descubrimiento de los escritos y la salida a través de las pantallas están condensados. El arte final, las escenas cinematográficas, la música, el guardado y el progreso sin conexión quedan pendientes.
@@ -71,7 +99,7 @@ Resultados en Godot 4.7.2 con [test.tscn](../game/colony/test.tscn) y una copia 
 
 ## Exoscopio y laboratorio Godhead en Godot
 
-[Ver el viaje completo con sonido](exoscopio.mp4). Durante el ciclo 00, pulsar Observar y hacer clic en la lente del Exoscopio, abajo a la derecha del núcleo. La onda nace en la lente y la cámara retrocede desde el cristal del monitor hasta mostrar a dos Godhead. Caminar con WASD hasta la consola y pulsar E. La distorsión parte esta vez del monitor y se recupera la misma colonia. La sala en tercera persona, E y los 4,8 s de cada trayecto son propuestas de diseño.
+[Viaje con sonido en la versión anterior del laboratorio](exoscopio.mp4). Durante el ciclo 00, pulsar Observar y hacer clic en la lente del Exoscopio, abajo a la derecha del núcleo. La onda nace en la lente y la cámara retrocede desde el cristal del monitor hasta mostrar a dos Godhead. Caminar con WASD hasta la consola y pulsar E. La distorsión parte esta vez del monitor y se recupera la misma colonia. La sala en tercera persona, E y los 4,8 s de cada trayecto son propuestas de diseño.
 
 El [laboratorio](../game/godhead/lab.gd) se dibuja a 640 × 360. El monitor utiliza la imagen de la partida al pulsar la lente. La [transición](../game/godhead/passage.gd) combina el recorrido de la cámara con refracción, separación de color y estelas radiales. Dos muestras originales de Sound, una grave y otra de voces agudas, se mezclaron con distintas alturas, panoramas y ecos para las dos direcciones. El arreglo Godhead sigue las notas del tema Genezi con timbres corales y comparte su bucle de 40 segundos.
 

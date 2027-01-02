@@ -337,7 +337,8 @@ func _ready() -> void:
 			await record_passage(play,tap)
 		Discoveries.highest = highest
 		intro.queue_free()
-		await get_tree().process_frame
+		# Dejar que el mezclador libere las voces antes de cerrar la grabación.
+		for i in 12: await get_tree().process_frame
 		get_tree().quit()
 		return
 	play._unhandled_input(tap)
@@ -1045,6 +1046,17 @@ func record_passage(play: Node, tap: InputEventMouseButton) -> void:
 	await RenderingServer.frame_post_draw
 	await record_frames(play,185)
 	assert(play.passage.world==play.passage.World.LAB)
+	if "--refuge" in OS.get_cmdline_user_args():
+		assert(play.passage.lab.deck.alert)
+		await snapshot(play,"refugio")
+		await hold_key(play,KEY_D,26)
+		assert(play.passage.lab.near_nadir())
+		await snapshot(play,"refugio-nadir")
+		await hold_key(play,KEY_S,25)
+		assert(not play.passage.lab.deck.alert)
+		await snapshot(play,"refugio-atras")
+		await hold_key(play,KEY_A,26)
+		await hold_key(play,KEY_W,25)
 	for pair in [[KEY_A,20],[KEY_S,15],[KEY_D,10],[KEY_W,29]]:
 		await hold_key(play,pair[0],pair[1])
 	assert(play.passage.lab.near_console())

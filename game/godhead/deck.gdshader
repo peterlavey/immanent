@@ -1,30 +1,23 @@
 shader_type spatial;
 render_mode unshaded;
-
-void fragment() {
+uniform float clock;
+uniform vec2 hero;
+uniform vec2 ally;
+float shadow(vec2 offset){
+	return 1.-smoothstep(.16,.94,length(offset*vec2(1.,.82)));
+}
+void fragment(){
 	vec2 p = (UV-.5)*vec2(24.,18.)+vec2(0.,2.);
-	float r = length(p*vec2(1.,1.05));
-	vec2 cell = abs(fract(p/1.4)-.5);
-	float edge = max(cell.x,cell.y);
-	float tile = step(edge,.487);
-	float lip = step(.477,edge);
-	vec3 steel = vec3(.095,.134,.212)*(.43+.57*tile+.25*lip);
-	steel += vec3(.06,.23,.25)*exp(-.39*(abs(p.x)+p.y*p.y*.24));
-	steel += vec3(.19,.08,.03)*exp(-1.6*abs(abs(p.x)-3.95)-.14*p.y*p.y);
-	steel += vec3(.17,.25,.29)*exp(-9.*abs(r-2.64));
-	steel += vec3(.04,.24,.26)*exp(-2.*abs(p.y-1.1))*step(abs(p.x),2.24);
-	steel *= 1.-.41*smoothstep(4.5,8.,r);
-	if (min(abs(fract(p.x/1.4)-.5),abs(fract(p.y/1.4)-.5))>.436 && edge<.46) steel *= .32;
-	float angle = atan(p.y,p.x+.001);
-	float outer = abs(r-5.62);
-	if (outer<.37 || abs(r-2.64)<.15) steel *= .37;
-	if (abs(outer-.28)<.021 || abs(r-2.79)<.024) steel += vec3(.35,.39,.45);
-	if (outer<.081 && fract(angle*9.55)<.72) steel = vec3(.97,.53,.24);
-	if (abs(r-2.64)<.045 || (abs(abs(p.x)-1.12)<.044 && p.y>2.73)) steel = vec3(.39,.82,.84);
-	if (abs(p.x)<1.04 && p.y>2.8) {
-		steel *= .61;
-		float chevron = fract((p.y-abs(p.x)*.45)*1.45);
-		if (chevron<.115 && abs(p.x)<.36 && p.y<4.98) steel += vec3(.31,.44,.47);
-	}
-	ALBEDO = steel;
+	float x = abs(p.x);
+	float r = length(vec2(x*.88,p.y+.6))+.13*sin(x*2.+p.y*.81);
+	float fold = fract(r*.87);
+	vec3 c = mix(vec3(.065,.05,.14),vec3(.24,.21,.34),fold*.84);
+	c += vec3(.09,.49,.53)*exp(-.31*x-.33*abs(p.y-1.));
+	c += vec3(.81,.25,.06)*exp(-1.45*abs(x-4.)-.32*abs(p.y));
+	float line = abs(r-4.76);
+	c += vec3(.94,.44,.11)*(.74*exp(-38.*line)+.26*exp(-5.*line));
+	float vein = abs(x-2.96-.51*sin(p.y*.9));
+	c += vec3(.12,.69,.76)*exp(-31.*vein)*(.65+.34*sin(p.y*3.+clock*3.));
+	c *= 1.-.86*max(shadow(p-hero),shadow(p-ally));
+	ALBEDO = floor(c*32.)/32.;
 }

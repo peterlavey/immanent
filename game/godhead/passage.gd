@@ -162,6 +162,14 @@ func _pose() -> void:
 
 func _draw() -> void:
 	if world != World.LAB: return
+	draw_rect(Rect2(12,12,126,20),Color("100c21db"))
+	draw_rect(Rect2(12,12,2,20),Color("ffab53"))
+	_text("BASE REBELDE",22,17,Color("ffe5b3"))
+	for i in 3:
+		draw_rect(Rect2(114+5*i,19-i*2,3,6+i*2),Color("ff7356") if lab.deck.alert else Color("66ead1"))
+	if lab.deck.alert:
+		draw_rect(Rect2(12,33,126,17),Color("350f20e0"))
+		_text("BARRIDO DE NÁCAR",19,36,Color("ff9373"))
 	var close := lab.near_console() or lab.near_nadir()
 	var action := "VOLVER A GENEZI" if close else "MONITOR      NADIR"
 	if lab.near_nadir(): action = "ACTIVAR NADIR"

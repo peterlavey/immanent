@@ -38,9 +38,9 @@ Los botones hacen clic al activarse. Cada clase tiene su propio [sonido de nacim
 
 El objetivo de esta etapa es **recuperar e interpretar el fragmento violeta**. El núcleo ya funciona al despertar. Mejorarlo aumenta el ingreso por segundo. El compilador permite crear router y archivo. Los G1 construyen un 25 %, 50 % o 75 % más rápido según el nivel del compilador.
 
-**[Viaje por el Exoscopio con sonido](docs/exoscopio.mp4).** Tras pulsar **Observar** en el ciclo 00, haz clic en la lente de cobre abajo a la derecha del núcleo. Verás tu colonia en pausa en el monitor de los Godhead. En el laboratorio 3D manejas al Godhead de las tres luces ámbar. Usa **WASD** para caminar. Acércate al monitor con **W** y pulsa **E** cuando aparezca «Volver a Genezi». Al cruzar el cristal continúa el mismo ciclo. El Exoscopio viene instalado y puedes reinstalarlo por 0 B con un G1 libre.
+**[Base rebelde Godhead](docs/refugio.png).** Tras pulsar **Observar** en el ciclo 00, haz clic en la lente de cobre abajo a la derecha del núcleo. Verás tu colonia en pausa en el monitor de los Godhead. Controlas al Godhead de lapislázuli y marfil con grietas reparadas en oro. Usa **WASD** para flotar por la base. Durante el barrido de nácar, el aliado se repliega y las placas cubren la abertura. Puedes seguir moviéndote. Acércate al monitor con **W** y pulsa **E** cuando aparezca «Volver a Genezi». Al cruzar el cristal continúa el mismo ciclo. El Exoscopio viene instalado y puedes reinstalarlo por 0 B con un G1 libre.
 
-**[Elian Vey en el puente · vídeo con sonido](docs/modelos/Elian-puente.mp4).** En el laboratorio, camina hacia los anillos de la derecha con **D**. Pulsa **E** cuando aparezca «Activar Nadir». El zoom termina sobre el hombro derecho de Elian, frente a la singularidad.
+**[Elian Vey en el puente · vídeo con la base anterior](docs/modelos/Elian-puente.mp4).** En la base, ve hacia [los anillos de la derecha](docs/refugio-nadir.png) con **D**. Pulsa **E** cuando aparezca «Activar Nadir». El zoom termina sobre el hombro derecho de Elian, frente a la singularidad.
 
 En el puente, mueve a Elian con **WASD** y gira o inclina la cámara con **las flechas**. Con mando, usa el **stick izquierdo** para caminar y el **derecho** para mirar. Puedes rodear a Elian sin moverlo. Prueba a caminar de lado para ver la estela violeta de los ojos. Al detenerte verás y oirás cómo recupera el aliento.
 
@@ -80,6 +80,7 @@ El laboratorio comprime la historia y representa la travesía en tiempo real. Si
 
 - [Guía para agentes](AGENTS.md)
 - [Historia, personajes y dirección visual](docs/mundo.md)
+- [Diseño de los Godhead](docs/guion/godhead.md) · [Unión](docs/referencias/godhead/01-union.png) · [Corazas 11 a 14](docs/referencias/godhead/02-corazas-11-14.png) · [El paso del nácar](docs/referencias/godhead/03-paso-del-nacar.png)
 - [Referencias oficiales de Elian Vey](docs/referencias/elian/README.md)
 - [Modelo 3D de Elian Vey](docs/modelos/README.md) · [Giro de 360°](docs/modelos/Elian-giro.mp4) · [Blender](docs/modelos/Elian-Vey.blend) · [GLB](game/human/elian.glb)
 - [Reglas y decisiones de diseño](docs/sistemas.md)

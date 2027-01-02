@@ -3,9 +3,10 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjl1acfvrfi1y"
-path="res://.godot/imported/elian_Tramas.png-b3c7fa36f3ec0d8da3dd2caf02b9b7bd.ctex"
+path.s3tc="res://.godot/imported/elian_Tramas.png-b3c7fa36f3ec0d8da3dd2caf02b9b7bd.s3tc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
 }
 generator_parameters={
 "md5": "ba3485b87d71972e919fe4bd337698eb"
@@ -14,11 +15,11 @@ generator_parameters={
 [deps]
 
 source_file="res://game/human/elian_Tramas.png"
-dest_files=["res://.godot/imported/elian_Tramas.png-b3c7fa36f3ec0d8da3dd2caf02b9b7bd.ctex"]
+dest_files=["res://.godot/imported/elian_Tramas.png-b3c7fa36f3ec0d8da3dd2caf02b9b7bd.s3tc.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -40,4 +41,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0
