@@ -9,6 +9,7 @@ const Bridge = preload("res://game/human/bridge.gd")
 const SIZE := Vector2(640,360)
 const SECONDS := 4.8
 const ABYSS_SECONDS := 6.
+const SHELL_DB := -10.
 const FONT = preload("res://game/intro/letras.png")
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,-¿?!ÁÉÍÓÚÑ"
 var world := World.GENEZI
@@ -20,6 +21,13 @@ var display := TextureRect.new()
 var lens := ShaderMaterial.new()
 var previous_mouse := Input.MOUSE_MODE_VISIBLE
 var crossing := AudioStreamPlayer.new()
+var room_tone := AudioStreamPlayer.new()
+var next_call := 0.
+var companion_db := -12.
+var shell := AudioStreamPlayer.new()
+var companion := AudioStreamPlayer.new()
+var abyss := AudioStreamPlayer.new()
+var effects_muted := false
 
 func _ready() -> void:
 	hide()
@@ -36,12 +44,19 @@ func _ready() -> void:
 	display.size = SIZE
 	display.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(display)
+	room_tone.stream = preload("res://game/godhead/coraza.wav")
+	shell.stream = preload("res://game/godhead/marfil_lapislazuli.wav")
+	companion.stream = preload("res://game/godhead/porcelana.wav")
+	abyss.stream = preload("res://game/human/singularidad.wav")
+	for voice in [room_tone,shell,companion,abyss]:
+		add_child(voice)
 	add_child(crossing)
 	crossing.volume_db = -7
 	# El aviso de acción se dibuja por encima del viewport, sin pasar por la lente.
 	display.show_behind_parent = true
 
 func depart(origin: Vector2, muted: bool) -> void:
+	effects_muted = muted
 	world = World.OUTWARD
 	progress = 0.0
 	previous_mouse = Input.mouse_mode
@@ -95,7 +110,50 @@ func _start_crossing(back: bool, muted: bool) -> void:
 
 func suspend(value: bool) -> void:
 	if ship and world==World.SHIP: ship.elian.air.stream_paused = value
-	if crossing.playing or crossing.stream_paused: crossing.stream_paused = value
+	for voice in [crossing,room_tone,shell,companion,abyss]:
+		if voice.playing or voice.stream_paused: voice.stream_paused = value
+
+func _loop(voice: AudioStreamPlayer, gain: float) -> void:
+	if effects_muted or gain <= .0001:
+		if voice.playing: voice.stop()
+		return
+	voice.volume_linear = gain
+	if not voice.playing: voice.play()
+
+func _ambience() -> void:
+	# Dejar libre el centro del cruce para el coro de Nadir.
+	var human := human_mix()
+	var room := lab_mix()*(1.-smoothstep(0.,.43,human))
+	_loop(room_tone,room*.12)
+	# La resonancia que aún queda en la base se pierde al cruzar el cristal.
+	if shell.playing: shell.volume_linear = db_to_linear(SHELL_DB)*room
+	if companion.playing: companion.volume_linear = db_to_linear(companion_db)*room
+	if room<=0.:
+		if shell.playing: shell.stop()
+		if companion.playing: companion.stop()
+	# Dirección de la singularidad en horizon.gdshaderinc.
+	var gaze := 0.
+	if human>0.:
+		gaze = smoothstep(.25,.98,-ship.camera.basis.z.dot(Vector3(0,.208,-.978)))
+	_loop(abyss,smoothstep(.57,1.,human)*lerpf(.14,.46,gaze))
+
+func _move_lab(direction: Vector2, delta: float) -> void:
+	var still := lab.player.drift == 0.
+	var alert := lab.deck.alert
+	lab.walk(direction,delta)
+	if effects_muted: return
+	# Las dos placas de cada individuo ya están sincronizadas en su muestra.
+	if still and lab.player.drift>0. and lab.clock>=next_call:
+		shell.pitch_scale = 1. + .045*sin(lab.clock*1.71)
+		shell.volume_db = SHELL_DB
+		shell.play()
+		next_call = lab.clock+shell.stream.get_length()/shell.pitch_scale+1.
+	if not alert and lab.deck.alert:
+		var distance := lab.player.position.distance_to(lab.watcher.position)
+		companion_db = lerpf(-12.,-20.,smoothstep(1.,7.,distance))
+		companion.volume_db = companion_db
+		companion.pitch_scale = 1. + .05*sin(lab.clock*1.13)
+		companion.play()
 
 func lab_mix() -> float:
 	match world:
@@ -122,13 +180,15 @@ func advance(delta: float) -> void:
 			int(Input.is_physical_key_pressed(KEY_D))-int(Input.is_physical_key_pressed(KEY_A)),
 			int(Input.is_physical_key_pressed(KEY_S))-int(Input.is_physical_key_pressed(KEY_W)))
 		if world==World.SHIP: ship.control(direction,delta)
-		else: lab.walk(direction,delta)
+		else: _move_lab(direction,delta)
+		_ambience()
 		queue_redraw()
 		return
 	if world in [World.TO_SHIP,World.TO_LAB]:
 		var back := world==World.TO_LAB
 		progress = minf(1.,progress+delta/ABYSS_SECONDS)
 		ship.frame(1.-progress if back else progress,back)
+		_ambience()
 		if progress<1.: return
 		if back:
 			world = World.LAB
@@ -143,6 +203,7 @@ func advance(delta: float) -> void:
 		return
 	progress = minf(1.0,progress+delta/SECONDS)
 	_pose()
+	_ambience()
 	if progress < 1.0: return
 	if world == World.OUTWARD:
 		world = World.LAB

@@ -12,6 +12,8 @@
 
 En el costado sin coraza queda expuesta una masa azul continua y adaptable. Suele tomar la forma de tentáculos porque resulta práctica para manipular materiales y construir. Al unirse las mitades, las prolongaciones se ensanchan hasta formar una superficie de contacto. El tejido se recoge y las placas completan [un solo rostro](guion/godhead.md#vistas-del-mismo-individuo).
 
+**Sonido de los Godhead.** En momentos puntuales, las dos corazas vibran a la vez y la disonancia se desvanece lentamente. La referencia es un waterphone tocado con arco. El roce sobre el metal da paso a una resonancia tenebrosa y misteriosa, sin viento, soplidos ni golpes. La altura de cada placa fluctúa durante la emisión para dar la sensación de un ser vivo. Cada coraza aporta un timbre según su material. En el protagonista se oyen juntos el marfil y el lapislázuli. La resonancia continua pertenece al ambiente de la base.
+
 **Perforaciones de la coraza.** Como parte de su cultura, los propios Godhead perforan sus corazas. Cuando las dos placas se juntan, los humanos interpretamos dos pequeños orificios como una nariz y una ranura fina como una boca.
 
 El color de la carne de los Godhead da indicios de lo que sienten. Pueden orientar la coraza para ocultarlo a quien los observa y, al unir las placas, cubrir casi todo el tejido. El jugador interpreta el color junto con los gestos para anticipar sus intenciones. Para acercarse a los humanos adoptan una silueta familiar mediante un traje humanoide y fuerzan ambos ojos a mirar hacia delante. La revelación de los grises se reserva para la visita final.

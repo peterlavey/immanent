@@ -53,6 +53,7 @@ func _leave_colony() -> void:
 
 var logo_played := false
 var speaker := AudioStreamPlayer.new()
+var abyss := AudioStreamPlayer.new()
 var score := AudioStreamPlayer.new()
 const SHOT_SECONDS := 6.5
 
@@ -63,6 +64,8 @@ func _ready() -> void:
 	add_child(effects)
 	add_child(speaker)
 	add_child(score)
+	add_child(abyss)
+	abyss.stream = preload("res://game/human/singularidad.wav")
 	score.stream = preload("res://game/intro/prologo.wav")
 	# The two pitched pulses follow the envelope of the Genezi in the laboratory.
 	var wave := AudioStreamWAV.new()
@@ -99,6 +102,7 @@ func show_page(next: Page) -> void:
 		score.play()
 	else:
 		score.stop()
+	abyss.stop()
 	page = next
 	elapsed = 0.0
 	if page == Page.TITLE:
@@ -125,6 +129,7 @@ func advance(manual := false) -> void:
 				show_page(Page.STORY)
 		Page.STORY:
 			if card+1 < CARDS[world].size():
+				abyss.stop()
 				card+=1
 				if manual and world==2:
 					score.play(card*SHOT_SECONDS)
@@ -141,6 +146,9 @@ func _process(delta: float) -> void:
 	time += delta
 	if page == Page.STORY and elapsed >= SHOT_SECONDS:
 		advance()
+	elif page == Page.STORY and world == Discoveries.World.HUMAN and card == 3 and not effects.muted:
+		abyss.volume_linear = .55*smoothstep(0.,.9,elapsed)*smoothstep(0.,1.4,SHOT_SECONDS-elapsed)
+		if not abyss.playing: abyss.play()
 	elif page == Page.CONTACT and elapsed >= 1.35:
 		show_page(Page.SIGNAL)
 	queue_redraw()
